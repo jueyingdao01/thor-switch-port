@@ -32,6 +32,18 @@ jobs:
       - name: Extract Stage 28 source archive
         run: |
           python -c "import zipfile; zipfile.ZipFile('thor_pc_port_stage28_clean.zip').extractall('src')"
+      - name: Diagnose input-map save test
+        if: always()
+        run: |
+          cd src
+          echo '===== source/input_map.c ====='
+          sed -n '1,260p' source/input_map.c
+          echo '===== tests/test_input_map.c ====='
+          sed -n '1,180p' tests/test_input_map.c
+          echo '===== README-PC.md ====='
+          sed -n '1,160p' README-PC.md
+          echo '===== DLL collector ====='
+          sed -n '1,220p' tools/collect_mingw_dlls.py
       - name: Fix Windows core link configuration
         run: |
           cd src

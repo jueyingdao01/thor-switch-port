@@ -60,15 +60,19 @@ jobs:
           cmake --build build --parallel
           ctest --test-dir build --output-on-failure
       - name: Package Windows application
+        if: always()
         run: |
           cd src
+          test -f build/thor_pc.exe
           mkdir -p dist
           cp build/thor_pc.exe dist/
           python tools/collect_mingw_dlls.py build/thor_pc.exe dist
           cp README-PC.md dist/README.txt
-      - uses: actions/upload-artifact@v4
+      - name: Upload Windows artifact
+        if: always()
+        uses: actions/upload-artifact@v4
         with:
           name: thor-pc-windows-x64
           path: src/dist/
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 14

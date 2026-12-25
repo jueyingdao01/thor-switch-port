@@ -66,7 +66,7 @@ jobs:
           test -f build/thor_pc.exe
           mkdir -p dist
           cp build/thor_pc.exe dist/
-          python tools/collect_mingw_dlls.py build/thor_pc.exe dist
+          python tools/collect_mingw_dlls.py --mingw-bin "$MINGW_PREFIX/bin" build/thor_pc.exe dist
           cp README-PC.md dist/README.txt
       - name: Upload Windows artifact
         if: always()

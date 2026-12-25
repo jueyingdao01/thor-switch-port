@@ -1,0 +1,55 @@
+name: Stage 28 Windows x64 build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'thor_pc_port_stage28_clean.zip'
+      - '.github/workflows/stage28-windows.yml'
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: >-
+            git
+            make
+            python
+            mingw-w64-x86_64-toolchain
+            mingw-w64-x86_64-SDL2
+            mingw-w64-x86_64-cmake
+            mingw-w64-x86_64-ninja
+            mingw-w64-x86_64-python
+      - name: Extract Stage 28 source archive
+        run: |
+          python -c "import zipfile; zipfile.ZipFile('thor_pc_port_stage28_clean.zip').extractall('src')"
+      - name: Build pinned desktop BlastEm core
+        run: cd src && bash tools/build_blastem_pc.sh
+      - name: Configure, build, and test
+        run: |
+          cd src
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --target thor_pc --parallel
+          ctest --test-dir build --output-on-failure
+      - name: Package Windows application
+        run: |
+          cd src
+          mkdir -p dist
+          cp build/thor_pc.exe dist/
+          python tools/collect_mingw_dlls.py build/thor_pc.exe dist
+          cp README-PC.md dist/README.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: thor-pc-windows-x64
+          path: src/dist/
+          if-no-files-found: error
+          retention-days: 14

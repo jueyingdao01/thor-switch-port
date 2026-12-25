@@ -42,7 +42,7 @@ jobs:
           old = "NEW_CORE=1 NEW_Z80=1"
           if old not in s:
               raise SystemExit("Expected BlastEm build flags were not found")
-          p.write_text(s.replace(old, "NEW_Z80=1"))
+          p.write_text(s.replace(old, ""))
           p = Path("CMakeLists.txt")
           s = p.read_text()
           old = 'target_link_libraries(thor_pc PRIVATE ${THOR_SDL_TARGET} "${THOR_BLASTEM_CORE}")'

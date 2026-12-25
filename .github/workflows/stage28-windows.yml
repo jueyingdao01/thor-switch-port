@@ -57,7 +57,7 @@ jobs:
         run: |
           cd src
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-          cmake --build build --target thor_pc --parallel
+          cmake --build build --parallel
           ctest --test-dir build --output-on-failure
       - name: Package Windows application
         run: |

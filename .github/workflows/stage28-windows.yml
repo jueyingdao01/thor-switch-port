@@ -76,3 +76,5 @@ jobs:
           path: src/dist/
           if-no-files-found: warn
           retention-days: 14
+
+# Keep packaging and artifact upload running after a test failure.

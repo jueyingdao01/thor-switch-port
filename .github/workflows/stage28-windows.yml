@@ -42,7 +42,7 @@ jobs:
           from pathlib import Path
           encoded = Path("stage29-menu.patch.gz.b64").read_bytes()
           packed = base64.b64decode(encoded)
-          if packed[:2] != b"\\x1f\\x8b":
+          if packed[:2] != bytes.fromhex("1f8b"):
               raise SystemExit("Invalid gzip header in Stage 29 patch")
           # Inflate the DEFLATE payload directly. The patch archive's trailer
           # checksum was damaged during transfer, while the DEFLATE stream remains intact.

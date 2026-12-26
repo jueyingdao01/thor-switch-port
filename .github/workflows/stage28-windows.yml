@@ -32,6 +32,17 @@ jobs:
       - name: Extract Stage 28 source archive
         run: |
           python -c "import zipfile; zipfile.ZipFile('thor_pc_port_stage28_clean.zip').extractall('src')"
+      - name: Make input-map test paths portable on Windows
+        run: |
+          cd src
+          python - <<'PY'
+          from pathlib import Path
+          p = Path("tests/test_input_map.c")
+          s = p.read_text()
+          s = s.replace('"/tmp/thor-input-config-test.cfg"', '"thor-input-config-test.cfg"')
+          s = s.replace('"/tmp/thor-input-config-invalid.cfg"', '"thor-input-config-invalid.cfg"')
+          p.write_text(s)
+          PY
       - name: Diagnose input-map save test
         if: always()
         run: |

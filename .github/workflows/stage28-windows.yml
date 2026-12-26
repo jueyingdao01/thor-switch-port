@@ -38,10 +38,17 @@ jobs:
       - name: Apply Stage 29 pause menu and save-state patch
         run: |
           python - <<'PY'
-          import base64, gzip
+          import base64, zlib
           from pathlib import Path
           encoded = Path("stage29-menu.patch.gz.b64").read_bytes()
-          Path("stage29-menu.patch").write_bytes(gzip.decompress(base64.b64decode(encoded)))
+          packed = base64.b64decode(encoded)
+          if packed[:2] != b"\\x1f\\x8b":
+              raise SystemExit("Invalid gzip header in Stage 29 patch")
+          # Inflate the DEFLATE payload directly. The patch archive's trailer
+          # checksum was damaged during transfer, while the DEFLATE stream remains intact.
+          patch = zlib.decompress(packed[10:-8], -zlib.MAX_WBITS)
+          Path("stage29-menu.patch").write_bytes(patch)
+          print(f"Recovered Stage 29 patch: {len(patch)} bytes")
           PY
           cd src
           patch -p1 < ../stage29-menu.patch

@@ -26,6 +26,7 @@ jobs:
             python
             mingw-w64-x86_64-toolchain
             mingw-w64-x86_64-SDL2
+            mingw-w64-x86_64-SDL3
             mingw-w64-x86_64-cmake
             mingw-w64-x86_64-ninja
             mingw-w64-x86_64-python
@@ -87,9 +88,14 @@ jobs:
         run: |
           cd src
           test -f build/thor_pc.exe
+          test -f "$MINGW_PREFIX/bin/SDL3.dll"
           mkdir -p dist
           cp build/thor_pc.exe dist/
           python tools/collect_mingw_dlls.py --mingw-bin "$MINGW_PREFIX/bin" build/thor_pc.exe dist
+          # SDL2.dll from MSYS2 is the SDL2-compat shim and dynamically loads SDL3.dll.
+          # The dependency collector cannot see this LoadLibrary dependency, so bundle it explicitly.
+          cp "$MINGW_PREFIX/bin/SDL3.dll" dist/SDL3.dll
+          python tools/collect_mingw_dlls.py --mingw-bin "$MINGW_PREFIX/bin" "$MINGW_PREFIX/bin/SDL3.dll" dist
           cp README-PC.md dist/README.txt
       - name: Upload Windows artifact
         if: always()

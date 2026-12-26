@@ -26,7 +26,7 @@ jobs:
             python
             mingw-w64-x86_64-toolchain
             mingw-w64-x86_64-SDL2
-            mingw-w64-x86_64-SDL3
+            mingw-w64-x86_64-sdl3
             mingw-w64-x86_64-cmake
             mingw-w64-x86_64-ninja
             mingw-w64-x86_64-python
@@ -44,18 +44,6 @@ jobs:
           s = s.replace('"/tmp/thor-input-config-invalid.cfg"', '"thor-input-config-invalid.cfg"')
           p.write_text(s)
           PY
-      - name: Diagnose input-map save test
-        if: always()
-        run: |
-          cd src
-          echo '===== source/input_map.c ====='
-          sed -n '1,260p' source/input_map.c
-          echo '===== tests/test_input_map.c ====='
-          sed -n '1,180p' tests/test_input_map.c
-          echo '===== README-PC.md ====='
-          sed -n '1,160p' README-PC.md
-          echo '===== DLL collector ====='
-          sed -n '1,220p' tools/collect_mingw_dlls.py
       - name: Fix Windows core link configuration
         run: |
           cd src
@@ -84,7 +72,6 @@ jobs:
           cmake --build build --parallel
           ctest --test-dir build --output-on-failure
       - name: Package Windows application
-        if: always()
         run: |
           cd src
           test -f build/thor_pc.exe
@@ -92,18 +79,14 @@ jobs:
           mkdir -p dist
           cp build/thor_pc.exe dist/
           python tools/collect_mingw_dlls.py --mingw-bin "$MINGW_PREFIX/bin" build/thor_pc.exe dist
-          # SDL2.dll from MSYS2 is the SDL2-compat shim and dynamically loads SDL3.dll.
-          # The dependency collector cannot see this LoadLibrary dependency, so bundle it explicitly.
+          # SDL2-compat dynamically loads SDL3.dll; bundle it explicitly.
           cp "$MINGW_PREFIX/bin/SDL3.dll" dist/SDL3.dll
           python tools/collect_mingw_dlls.py --mingw-bin "$MINGW_PREFIX/bin" "$MINGW_PREFIX/bin/SDL3.dll" dist
           cp README-PC.md dist/README.txt
       - name: Upload Windows artifact
-        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: thor-pc-windows-x64
           path: src/dist/
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 14
-
-# Keep packaging and artifact upload running after a test failure.

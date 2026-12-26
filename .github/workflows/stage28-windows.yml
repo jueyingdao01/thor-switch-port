@@ -6,6 +6,7 @@ on:
     branches: [ main ]
     paths:
       - 'thor_pc_port_stage28_clean.zip'
+      - 'stage29-menu.patch.gz.b64'
       - '.github/workflows/stage28-windows.yml'
 
 jobs:
@@ -24,6 +25,7 @@ jobs:
             git
             make
             python
+            patch
             mingw-w64-x86_64-toolchain
             mingw-w64-x86_64-SDL2
             mingw-w64-x86_64-sdl3
@@ -33,6 +35,16 @@ jobs:
       - name: Extract Stage 28 source archive
         run: |
           python -c "import zipfile; zipfile.ZipFile('thor_pc_port_stage28_clean.zip').extractall('src')"
+      - name: Apply Stage 29 pause menu and save-state patch
+        run: |
+          python - <<'PY'
+          import base64, gzip
+          from pathlib import Path
+          encoded = Path("stage29-menu.patch.gz.b64").read_bytes()
+          Path("stage29-menu.patch").write_bytes(gzip.decompress(base64.b64decode(encoded)))
+          PY
+          cd src
+          patch -p1 < ../stage29-menu.patch
       - name: Make input-map test paths portable on Windows
         run: |
           cd src

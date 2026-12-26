@@ -79,11 +79,56 @@ jobs:
           mkdir -p dist
           cp build/thor_pc.exe dist/
           python tools/collect_mingw_dlls.py --mingw-bin "$MINGW_PREFIX/bin" build/thor_pc.exe dist
-          # SDL2-compat dynamically loads SDL3.dll; bundle it explicitly.
           cp "$MINGW_PREFIX/bin/SDL3.dll" dist/SDL3.dll
           python tools/collect_mingw_dlls.py --mingw-bin "$MINGW_PREFIX/bin" "$MINGW_PREFIX/bin/SDL3.dll" dist
           cp README-PC.md dist/README.txt
-      - name: Upload Windows artifact
+      - name: Windows SDL2-compat to SDL3 runtime smoke test
+        run: |
+          cd src
+          python - <<'PY'
+          import ctypes
+          import os
+          from pathlib import Path
+          dist = Path("dist").resolve()
+          os.add_dll_directory(str(dist))
+          sdl2 = ctypes.WinDLL(str(dist / "SDL2.dll"))
+          sdl2.SDL_Init.argtypes = [ctypes.c_uint]
+          sdl2.SDL_Init.restype = ctypes.c_int
+          sdl2.SDL_GetError.restype = ctypes.c_char_p
+          sdl2.SDL_Quit.argtypes = []
+          result = sdl2.SDL_Init(0)
+          if result != 0:
+              error = sdl2.SDL_GetError()
+              raise SystemExit("SDL2-compat / SDL3 initialization failed: " + (error.decode(errors="replace") if error else "unknown error"))
+          sdl2.SDL_Quit()
+          print("PASS: bundled SDL2 compatibility layer loaded SDL3 and initialized.")
+          PY
+      - name: Windows executable startup smoke test
+        run: |
+          cd src
+          python - <<'PY'
+          import os, subprocess, time
+          from pathlib import Path
+          dist = Path("dist").resolve()
+          env = os.environ.copy()
+          env["SDL_VIDEODRIVER"] = "dummy"
+          env["SDL_AUDIODRIVER"] = "dummy"
+          p = subprocess.Popen([str(dist / "thor_pc.exe")], cwd=str(dist), env=env,
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                               creationflags=subprocess.CREATE_NO_WINDOW)
+          time.sleep(3)
+          if p.poll() is not None:
+              output = p.communicate(timeout=2)[0].decode(errors="replace")
+              raise SystemExit(f"thor_pc.exe exited during startup (code {p.returncode}):\n{output}")
+          p.terminate()
+          try:
+              p.wait(timeout=5)
+          except subprocess.TimeoutExpired:
+              p.kill()
+              p.wait()
+          print("PASS: thor_pc.exe remained alive for 3 seconds in the Windows runner.")
+          PY
+      - name: Upload Windows application
         uses: actions/upload-artifact@v4
         with:
           name: thor-pc-windows-x64

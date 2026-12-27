@@ -1,0 +1,46 @@
+name: Stage 31 SDL3 source audit
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'thor-pc-stage30-source.zip'
+      - '.github/workflows/stage31-sdl3-audit.yml'
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Inspect SDL-related source
+        run: |
+          python3 - <<'PY'
+          import zipfile, re
+          from pathlib import Path
+          z = zipfile.ZipFile("thor-pc-stage30-source.zip")
+          names = z.namelist()
+          print("=== SOURCE FILES ===")
+          for n in names:
+              if n.endswith((".c", ".h", ".txt", ".cmake")):
+                  print(n)
+          pats = re.compile(r"SDL_|SDL2|sdl2|SDL_MAIN|SDL_INIT|SDL_WINDOW|SDL_RENDER|SDL_AUDIO|SDL_GameController")
+          print("\\n=== SDL API REFERENCES ===")
+          shown = 0
+          for n in names:
+              if not n.endswith((".c", ".h", ".txt", ".cmake")):
+                  continue
+              try:
+                  lines = z.read(n).decode("utf-8").splitlines()
+              except Exception:
+                  continue
+              hits = [(i, line.strip()) for i, line in enumerate(lines, 1) if pats.search(line)]
+              if hits:
+                  print(f"--- {n} ---")
+                  for i, line in hits:
+                      print(f"{i}: {line[:240]}")
+                      shown += 1
+                      if shown >= 450:
+                          print("TRUNCATED at 450 matches")
+                          raise SystemExit(0)
+          PY

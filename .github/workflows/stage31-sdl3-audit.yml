@@ -7,6 +7,7 @@ on:
     paths:
       - 'thor-pc-stage30-source.zip'
       - '.github/workflows/stage31-sdl3-audit.yml'
+      - 'stage31-audit-trigger.txt'
 
 jobs:
   audit:

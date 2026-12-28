@@ -61,7 +61,7 @@ jobs:
           if len(lines) > 95 and lines[98].strip() == "endif()":
               del lines[98]
           s = "\n".join(lines) + "\n"
-          s = s.replace("SDL2main", "SDL3main").replace("SDL2::SDL2main", "SDL3::SDL3main")
+          s = s.replace("SDL2::SDL2main", "SDL3::SDL3main").replace("SDL2main", "SDL3main")
           p.write_text(s)
           p = Path("tests/test_input_map.c")
           s = p.read_text().replace('"/tmp/thor-input-config-test.cfg"', '"thor-input-config-test.cfg"').replace('"/tmp/thor-input-config-invalid.cfg"', '"thor-input-config-invalid.cfg"')
@@ -81,7 +81,7 @@ jobs:
           echo "--- CMake core target section ---"
           sed -n '65,125p' CMakeLists.txt
           echo "--- Core path references ---"
-          grep -RniE 'BLASTEM|CORE_PATH|libblastem' CMakeLists.txt cmake source adapters 2>/dev/null | head -120
+          grep -RniE 'BLASTEM|CORE_PATH|libblastem' CMakeLists.txt cmake source adapters 2>/dev/null | head -120 || true
       - name: Compile against SDL3 and report migration errors
         run: |
           cd src

@@ -63,6 +63,54 @@ jobs:
           s = "\n".join(lines) + "\n"
           s = s.replace("SDL2::SDL2main", "SDL3::SDL3main").replace("SDL2main", "SDL3main")
           p.write_text(s)
+          # SDL3 native API migration for the frontend.
+          p = Path("source/pc_main.c")
+          s = p.read_text()
+          s = s.replace("SDL_INIT_GAMECONTROLLER", "SDL_INIT_GAMEPAD")
+          s = s.replace("SDL_WINDOW_ALLOW_HIGHDPI", "SDL_WINDOW_HIGH_PIXEL_DENSITY")
+          s = s.replace("SDL_CONTROLLERBUTTONDOWN", "SDL_EVENT_GAMEPAD_BUTTON_DOWN")
+          s = s.replace("SDL_KEYDOWN", "SDL_EVENT_KEY_DOWN").replace("SDL_QUIT", "SDL_EVENT_QUIT")
+          s = s.replace("e.cbutton", "e.gbutton").replace("e.key.keysym.scancode", "e.key.scancode")
+          s = s.replace("SDL_CONTROLLER_BUTTON_", "SDL_GAMEPAD_BUTTON_")
+          s = s.replace("SDL_GameControllerButton", "SDL_GamepadButton").replace("SDL_GameController *", "SDL_Gamepad *")
+          s = s.replace("SDL_GameControllerGetButton", "SDL_GetGamepadButton").replace("SDL_GameControllerGetAxis", "SDL_GetGamepadAxis")
+          s = s.replace("SDL_CONTROLLER_AXIS_", "SDL_GAMEPAD_AXIS_")
+          s = s.replace("SDL_GameControllerClose", "SDL_CloseGamepad")
+          s = s.replace("SDL_CONTROLLER_BUTTON_MAX", "SDL_GAMEPAD_BUTTON_COUNT")
+          s = s.replace("SDL_FIRSTEVENT", "SDL_EVENT_FIRST").replace("SDL_LASTEVENT", "SDL_EVENT_LAST")
+          s = s.replace("SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, \"0\");", "/* SDL3 texture scale mode is configured per texture. */")
+          s = s.replace("SDL_RENDERER_ACCELERATED", "0")
+          s = s.replace("SDL_RenderCopy(", "SDL_RenderTexture(")
+          s = s.replace("SDL_GetKeyboardState(NULL)", "SDL_GetKeyboardState(NULL)")
+          s = s.replace("const Uint8 *keys", "const bool *keys")
+          s = s.replace("SDL_CreateWindow(\"The Story of Thor\", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,\\n        g_modes[g_mode_index].w, g_modes[g_mode_index].h, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY)",
+                        "SDL_CreateWindow(\"The Story of Thor\", g_modes[g_mode_index].w, g_modes[g_mode_index].h, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY)")
+          s = s.replace("SDL_CreateRenderer(window, -1, 0)", "SDL_CreateRenderer(window, NULL)")
+          s = s.replace("SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED)", "SDL_CreateRenderer(window, NULL)")
+          # Replace the old exclusive-mode implementation with SDL3's fullscreen toggle.
+          a = s.index("static bool apply_display_mode(")
+          b = s.index("static void set_window_status(", a)
+          s = s[:a] + """static bool apply_display_mode(SDL_Window *w) {
+              if (!w) return false;
+              if (g_fullscreen) return SDL_SetWindowFullscreen(w, true);
+              if (!SDL_SetWindowFullscreen(w, false)) return false;
+              SDL_SetWindowSize(w, g_modes[g_mode_index].w, g_modes[g_mode_index].h);
+              return true;
+          }
+
+          """ + s[b:]
+          # SDL3 audio stream replaces the SDL2 global queued-audio device.
+          s = s.replace("static bool g_audio_ready = false;", "static bool g_audio_ready = false;\\nstatic SDL_AudioStream *g_audio_stream = NULL;")
+          s = s.replace("if (SDL_GetQueuedAudioSize(1) > (Uint32)(rate * 4u)) SDL_ClearQueuedAudio(1);\\n    (void)SDL_QueueAudio(1, pcm, (Uint32)(frames * 2u * sizeof(int16_t)));",
+                        "if (g_audio_stream) (void)SDL_PutAudioStreamData(g_audio_stream, pcm, (int)(frames * 2u * sizeof(int16_t)));")
+          s = s.replace("SDL_GameController *pad = NULL;\\n    for (int i = 0; i < SDL_NumJoysticks(); ++i) if (SDL_IsGameController(i)) { pad = SDL_GameControllerOpen(i); if (pad) break; }",
+                        "SDL_Gamepad *pad = NULL;\\n    int gamepad_count = 0; SDL_JoystickID *gamepad_ids = SDL_GetGamepads(&gamepad_count);\\n    if (gamepad_ids && gamepad_count > 0) pad = SDL_OpenGamepad(gamepad_ids[0]);\\n    SDL_free(gamepad_ids);")
+          s = s.replace("SDL_AudioSpec want = {0}, have = {0};\\n    want.freq = 48000; want.format = AUDIO_S16SYS; want.channels = 2; want.samples = 1024;\\n    if (SDL_OpenAudio(&want, &have) != 0) fprintf(stderr, \"Audio disabled: %s\\n\", SDL_GetError());\\n    else { g_audio_ready = true; SDL_PauseAudio(0); }",
+                        "SDL_AudioSpec want = {0}; want.freq = 48000; want.format = SDL_AUDIO_S16; want.channels = 2;\\n    g_audio_stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &want, NULL, NULL);\\n    if (!g_audio_stream) fprintf(stderr, \"Audio disabled: %s\\n\", SDL_GetError());\\n    else { g_audio_ready = true; (void)SDL_ResumeAudioStreamDevice(g_audio_stream); }")
+          s = s.replace("if (g_audio_ready) SDL_CloseAudio();", "if (g_audio_stream) SDL_DestroyAudioStream(g_audio_stream);")
+          # Renderer output dimensions and rectangle API are updated in SDL3.
+          s = s.replace("SDL_GetRendererOutputSize(", "SDL_GetCurrentRenderOutputSize(")
+          p.write_text(s)
           # SDL3 installs headers under SDL3/; SDL2-style <SDL.h> is invalid.
           p = Path("source/pc_main.c")
           s = p.read_text().replace("#include <SDL.h>", "#include <SDL3/SDL.h>")

@@ -80,6 +80,8 @@ jobs:
       - name: Diagnose desktop core path
         run: |
           cd src
+          echo "--- PC frontend source for SDL3 migration ---"
+          sed -n '1,580p' source/pc_main.c
           echo "--- Core artifacts ---"
           find . -iname '*blastem*' -o -iname '*libretro*' | head -80
           echo "--- CMake core target section ---"

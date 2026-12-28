@@ -41,6 +41,7 @@ jobs:
           s = p.read_text()
           start = s.index("# PC frontend")
           end = s.index("if(THOR_SDL_TARGET AND EXISTS", start)
+          # Keep the original target-creation section, replacing only the SDL2 discovery block.
           replacement = """# PC frontend (SDL3).
           option(THOR_BUILD_PC "Build the SDL3 PC application" ON)
           set(THOR_SDL_TARGET "")
@@ -54,6 +55,12 @@ jobs:
           endif()
           """
           s = s[:start] + replacement + s[end:]
+          # The original frontend block has one additional endif() after target creation.
+          # Remove only the obsolete outer SDL2 guard terminator if present.
+          lines = s.splitlines()
+          if len(lines) > 95 and lines[98].strip() == "endif()":
+              del lines[98]
+          s = "\\n".join(lines) + "\\n"
           s = s.replace("SDL2main", "SDL3main").replace("SDL2::SDL2main", "SDL3::SDL3main")
           p.write_text(s)
           p = Path("tests/test_input_map.c")

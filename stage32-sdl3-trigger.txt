@@ -7,3 +7,5 @@ Retry with explicit THOR_BLASTEM_CORE path
 Retry after diagnostic step no longer blocks SDL3 compile.
 
 retry SDL3 header include
+
+source dump for SDL3 migration

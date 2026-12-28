@@ -63,6 +63,10 @@ jobs:
           s = "\n".join(lines) + "\n"
           s = s.replace("SDL2::SDL2main", "SDL3::SDL3main").replace("SDL2main", "SDL3main")
           p.write_text(s)
+          # SDL3 installs headers under SDL3/; SDL2-style <SDL.h> is invalid.
+          p = Path("source/pc_main.c")
+          s = p.read_text().replace("#include <SDL.h>", "#include <SDL3/SDL.h>")
+          p.write_text(s)
           p = Path("tests/test_input_map.c")
           s = p.read_text().replace('"/tmp/thor-input-config-test.cfg"', '"thor-input-config-test.cfg"').replace('"/tmp/thor-input-config-invalid.cfg"', '"thor-input-config-invalid.cfg"')
           p.write_text(s)

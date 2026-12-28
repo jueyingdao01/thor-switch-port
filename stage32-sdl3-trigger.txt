@@ -1,3 +1,5 @@
 Trigger SDL3 compile probe. No ROM data included.
 
 Retry after CMake nesting fix 1798420202985
+
+Retry with explicit THOR_BLASTEM_CORE path

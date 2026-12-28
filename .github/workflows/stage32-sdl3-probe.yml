@@ -100,7 +100,7 @@ jobs:
 
           """ + s[b:]
           # SDL3 audio stream replaces the SDL2 global queued-audio device.
-          s = s.replace("static bool g_audio_ready = false;", "static bool g_audio_ready = false;\\nstatic SDL_AudioStream *g_audio_stream = NULL;")
+          s = s.replace("static bool g_audio_ready = false;", "static bool g_audio_ready = false;\nstatic SDL_AudioStream *g_audio_stream = NULL;")
           s = s.replace("if (SDL_GetQueuedAudioSize(1) > (Uint32)(rate * 4u)) SDL_ClearQueuedAudio(1);\\n    (void)SDL_QueueAudio(1, pcm, (Uint32)(frames * 2u * sizeof(int16_t)));",
                         "if (g_audio_stream) (void)SDL_PutAudioStreamData(g_audio_stream, pcm, (int)(frames * 2u * sizeof(int16_t)));")
           s = s.replace("SDL_GameController *pad = NULL;\\n    for (int i = 0; i < SDL_NumJoysticks(); ++i) if (SDL_IsGameController(i)) { pad = SDL_GameControllerOpen(i); if (pad) break; }",

@@ -60,7 +60,7 @@ jobs:
           lines = s.splitlines()
           if len(lines) > 95 and lines[98].strip() == "endif()":
               del lines[98]
-          s = "\\n".join(lines) + "\\n"
+          s = "\n".join(lines) + "\n"
           s = s.replace("SDL2main", "SDL3main").replace("SDL2::SDL2main", "SDL3::SDL3main")
           p.write_text(s)
           p = Path("tests/test_input_map.c")

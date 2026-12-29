@@ -156,6 +156,7 @@ jobs:
           # Normalize the audio diagnostic after regex substitutions; chr() avoids escape ambiguity.
           s = s.replace('Audio disabled: %s' + chr(10) + '", SDL_GetError());', 'Audio disabled: %s' + chr(92) + 'n", SDL_GetError());')
           s = s.replace('SDL_CloseAudio();', 'SDL_DestroyAudioStream(g_audio_stream); g_audio_stream = NULL;')
+          s = s.replace('if (g_audio_ready) SDL_DestroyAudioStream(g_audio_stream); g_audio_stream = NULL;', 'if (g_audio_ready) { SDL_DestroyAudioStream(g_audio_stream); g_audio_stream = NULL; }')
           s = s.replace('if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD) != 0)', 'if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD))')
           p.write_text(s)
           p = Path("tests/test_input_map.c")

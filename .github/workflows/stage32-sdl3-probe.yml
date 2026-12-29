@@ -150,6 +150,8 @@ jobs:
               ThorInputConfig cfg""", s, flags=re.S)
           s = s.replace("SDL_GetRendererOutputSize(", "SDL_GetCurrentRenderOutputSize(")
           s = s.replace("#include <SDL.h>", "#include <SDL3/SDL.h>")
+          # Repair the C escape after Python regex replacement strings are evaluated.
+          s = s.replace("fprintf(stderr, \"Audio disabled: %s\\n\", SDL_GetError());", "fprintf(stderr, \"Audio disabled: %s\\\\n\", SDL_GetError());")
           p.write_text(s)
           p = Path("tests/test_input_map.c")
           s = p.read_text().replace('"/tmp/thor-input-config-test.cfg"', '"thor-input-config-test.cfg"').replace('"/tmp/thor-input-config-invalid.cfg"', '"thor-input-config-invalid.cfg"')

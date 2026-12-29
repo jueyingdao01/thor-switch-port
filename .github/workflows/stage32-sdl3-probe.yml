@@ -128,6 +128,37 @@ jobs:
           SDL_JoystickID *gamepad_ids = SDL_GetGamepads(&gamepad_count);
           if (gamepad_ids && gamepad_count > 0) pad = SDL_OpenGamepad(gamepad_ids[0]);
           SDL_free(gamepad_ids);""", s)
+          # Finish SDL3 display, gamepad and audio migrations using full code-block rewrites.
+          s = s.replace("SDL_GetWindowDisplayIndex(w)", "SDL_GetDisplayForWindow(w)")
+          s = re.sub(r'SDL_GetCurrentDisplayMode\(SDL_GetDisplayForWindow\(w\),\s*&current\)\s*==\s*0\s*\?\s*current\.refresh_rate\s*:\s*0',
+                     '(SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(w)) ? SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(w))->refresh_rate : 0)', s)
+          s = s.replace("SDL_GAMEPAD_BUTTON_A", "SDL_GAMEPAD_BUTTON_SOUTH")
+          s = s.replace("SDL_GAMEPAD_BUTTON_B", "SDL_GAMEPAD_BUTTON_EAST")
+          s = s.replace("SDL_GAMEPAD_BUTTON_X", "SDL_GAMEPAD_BUTTON_WEST")
+          s = s.replace("SDL_GAMEPAD_BUTTON_Y", "SDL_GAMEPAD_BUTTON_NORTH")
+          s = s.replace("SDL_GAMEPAD_BUTTON_LEFTSHOULDER", "SDL_GAMEPAD_BUTTON_LEFT_SHOULDER")
+          s = s.replace("SDL_GAMEPAD_BUTTON_RIGHTSHOULDER", "SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER")
+          s = re.sub(r'SDL_CreateWindow\("The Story of Thor",\s*SDL_WINDOWPOS_CENTERED,\s*SDL_WINDOWPOS_CENTERED,\s*g_modes\[g_mode_index\]\.w,\s*g_modes\[g_mode_index\]\.h,\s*SDL_WINDOW_RESIZABLE \| SDL_WINDOW_HIGH_PIXEL_DENSITY\)',
+                     'SDL_CreateWindow("The Story of Thor", g_modes[g_mode_index].w, g_modes[g_mode_index].h, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY)', s)
+          s = re.sub(r'static void audio_sink\(.*?\n\}', """static void audio_sink(void *unused, const int16_t *pcm, size_t frames, unsigned rate) {
+              (void)unused; (void)rate;
+              if (g_audio_stream && pcm && frames)
+                  (void)SDL_PutAudioStreamData(g_audio_stream, pcm, (int)(frames * 2u * sizeof(int16_t)));
+          }""", s, flags=re.S)
+          s = re.sub(r'    SDL_AudioSpec want = .*?    SDL_Gamepad \*pad = NULL;',
+                     """    SDL_AudioSpec want = {0};
+              want.freq = 48000; want.format = SDL_AUDIO_S16; want.channels = 2;
+              g_audio_stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &want, NULL, NULL);
+              if (!g_audio_stream) fprintf(stderr, "Audio disabled: %s\\\\n", SDL_GetError());
+              else { g_audio_ready = true; (void)SDL_ResumeAudioStreamDevice(g_audio_stream); }
+              SDL_Gamepad *pad = NULL;""", s, flags=re.S)
+          s = re.sub(r'    for \(int i = 0; i < SDL_NumJoysticks\(\); \+\+i\).*?\n\n    ThorInputConfig cfg',
+                     """    int gamepad_count = 0;
+              SDL_JoystickID *gamepad_ids = SDL_GetGamepads(&gamepad_count);
+              if (gamepad_ids && gamepad_count > 0) pad = SDL_OpenGamepad(gamepad_ids[0]);
+              SDL_free(gamepad_ids);
+
+              ThorInputConfig cfg""", s, flags=re.S)
           # Renderer output dimensions and rectangle API are updated in SDL3.
           s = s.replace("SDL_GetRendererOutputSize(", "SDL_GetCurrentRenderOutputSize(")
           p.write_text(s)

@@ -37,6 +37,7 @@ jobs:
           cd src
           python - <<'PY'
           from pathlib import Path
+          import re
           p = Path("CMakeLists.txt")
           s = p.read_text()
           start = s.index("# PC frontend")
@@ -108,6 +109,18 @@ jobs:
           s = s.replace("SDL_AudioSpec want = {0}, have = {0};\\n    want.freq = 48000; want.format = AUDIO_S16SYS; want.channels = 2; want.samples = 1024;\\n    if (SDL_OpenAudio(&want, &have) != 0) fprintf(stderr, \"Audio disabled: %s\\n\", SDL_GetError());\\n    else { g_audio_ready = true; SDL_PauseAudio(0); }",
                         "SDL_AudioSpec want = {0}; want.freq = 48000; want.format = SDL_AUDIO_S16; want.channels = 2;\\n    g_audio_stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &want, NULL, NULL);\\n    if (!g_audio_stream) fprintf(stderr, \"Audio disabled: %s\\n\", SDL_GetError());\\n    else { g_audio_ready = true; (void)SDL_ResumeAudioStreamDevice(g_audio_stream); }")
           s = s.replace("if (g_audio_ready) SDL_CloseAudio();", "if (g_audio_stream) SDL_DestroyAudioStream(g_audio_stream);")
+          # Correct SDL3 type and API changes missed by the initial literal replacements.
+          s = s.replace("SDL_Rect", "SDL_FRect")
+          s = s.replace("SDL_NUM_SCANCODES", "SDL_SCANCODE_COUNT")
+          s = s.replace("SDL_GAMEPAD_BUTTON_MAX", "SDL_GAMEPAD_BUTTON_COUNT")
+          s = s.replace(".key.keysym.scancode", ".key.scancode")
+          s = s.replace("static uint32_t read_keyboard(const Uint8 *k)", "static uint32_t read_keyboard(const bool *k)")
+          s = re.sub(r'SDL_CreateWindow\\("The Story of Thor",\\s*SDL_WINDOWPOS_CENTERED,\\s*SDL_WINDOWPOS_CENTERED,\\s*g_modes\\[g_mode_index\\]\\.w,\\s*g_modes\\[g_mode_index\\]\\.h,\\s*SDL_WINDOW_RESIZABLE \\| SDL_WINDOW_HIGH_PIXEL_DENSITY\\)',
+                     'SDL_CreateWindow("The Story of Thor", g_modes[g_mode_index].w, g_modes[g_mode_index].h, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY)', s)
+          s = re.sub(r'SDL_AudioSpec want = \\{0\\}, have = \\{0\\};.*?else \\{ g_audio_ready = true; SDL_PauseAudio\\(0\\); \}',
+                     'SDL_AudioSpec want = {0}; want.freq = 48000; want.format = SDL_AUDIO_S16; want.channels = 2;\\n    g_audio_stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &want, NULL, NULL);\\n    if (!g_audio_stream) fprintf(stderr, "Audio disabled: %s\\\\n", SDL_GetError());\\n    else { g_audio_ready = true; (void)SDL_ResumeAudioStreamDevice(g_audio_stream); }', s, flags=re.S)
+          s = re.sub(r'for \\(int i = 0; i < SDL_NumJoysticks\\(\\); \\+\\+i\\) if \\(SDL_IsGameController\\(i\\)\\) \\{ pad = SDL_GameControllerOpen\\(i\\); if \\(pad\\) break; \}',
+                     'int gamepad_count = 0; SDL_JoystickID *gamepad_ids = SDL_GetGamepads(&gamepad_count);\\n    if (gamepad_ids && gamepad_count > 0) pad = SDL_OpenGamepad(gamepad_ids[0]);\\n    SDL_free(gamepad_ids);', s)
           # Renderer output dimensions and rectangle API are updated in SDL3.
           s = s.replace("SDL_GetRendererOutputSize(", "SDL_GetCurrentRenderOutputSize(")
           p.write_text(s)

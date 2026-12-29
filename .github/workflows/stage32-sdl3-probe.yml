@@ -11,6 +11,7 @@ on:
 jobs:
   sdl3-probe:
     runs-on: windows-latest
+    timeout-minutes: 25
     defaults:
       run:
         shell: msys2 {0}
@@ -161,7 +162,8 @@ jobs:
           p.write_text(s)
           PY
       - name: Build pinned desktop BlastEm core
-        run: cd src && bash tools/build_blastem_pc.sh
+        timeout-minutes: 12
+        run: timeout 10m bash -c 'cd src && bash tools/build_blastem_pc.sh'
       - name: Diagnose desktop core path
         run: |
           cd src

@@ -138,6 +138,9 @@ jobs:
           s = s.replace("SDL_GAMEPAD_BUTTON_Y", "SDL_GAMEPAD_BUTTON_NORTH")
           s = s.replace("SDL_GAMEPAD_BUTTON_LEFTSHOULDER", "SDL_GAMEPAD_BUTTON_LEFT_SHOULDER")
           s = s.replace("SDL_GAMEPAD_BUTTON_RIGHTSHOULDER", "SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER")
+          # Avoid prefix collisions: SDL2 BACK was partially rewritten by the B-button mapping.
+          s = s.replace("SDL_GAMEPAD_BUTTON_EASTACK", "SDL_GAMEPAD_BUTTON_BACK")
+          s = s.replace("SDL_DisplayMode current = {0};", "")
           s = re.sub(r'SDL_CreateWindow\("The Story of Thor",\s*SDL_WINDOWPOS_CENTERED,\s*SDL_WINDOWPOS_CENTERED,\s*g_modes\[g_mode_index\]\.w,\s*g_modes\[g_mode_index\]\.h,\s*SDL_WINDOW_RESIZABLE \| SDL_WINDOW_HIGH_PIXEL_DENSITY\)',
                      'SDL_CreateWindow("The Story of Thor", g_modes[g_mode_index].w, g_modes[g_mode_index].h, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY)', s)
           s = re.sub(r'static void audio_sink\(.*?\n\}', """static void audio_sink(void *unused, const int16_t *pcm, size_t frames, unsigned rate) {

@@ -61,6 +61,8 @@ jobs:
               del lines[98]
           s = "\n".join(lines) + "\n"
           s = s.replace("SDL2::SDL2main", "SDL3::SDL3main").replace("SDL2main", "SDL3main")
+          # Link Winsock after the static BlastEm archive; linker flags precede archive inputs.
+          s = s.replace('target_link_libraries(thor_pc PRIVATE ${THOR_SDL_TARGET} "${THOR_BLASTEM_CORE}")', 'target_link_libraries(thor_pc PRIVATE ${THOR_SDL_TARGET} "${THOR_BLASTEM_CORE}")\\n        if(WIN32)\\n            target_link_libraries(thor_pc PRIVATE ws2_32)\\n        endif()')
           p.write_text(s)
           p = Path("source/pc_main.c")
           s = p.read_text()

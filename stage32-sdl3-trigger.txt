@@ -17,3 +17,5 @@ Retry after fixing CMake Winsock newline escaping.
 Stage 34: bounded audio queue, 8 save slots, gamepad hotplug
 
 Stage 34 patch anchor correction
+
+Stage 34 navigation regex correction

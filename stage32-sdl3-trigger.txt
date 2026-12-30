@@ -11,3 +11,5 @@ retry SDL3 header include
 source dump for SDL3 migration
 
 Retry after fixing CMake Winsock newline escaping.
+
+2026-12-30: audit audio buffering, DualSense mappings, multi-slot save states, and fix PowerShell smoke-test exit propagation.

@@ -190,8 +190,8 @@ jobs:
                         '    draw_text(r, panel.x + 32, panel.y + 22, "THE STORY OF THOR - PAUSE", 3, (SDL_Color){235,195,100,255});\\n    char slot_info[40]; snprintf(slot_info, sizeof(slot_info), "CURRENT SAVE SLOT: %u / 8", g_save_slot + 1u);\\n    draw_text(r, panel.x + 32, panel.y + 50, slot_info, 1, (SDL_Color){170,190,215,255});')
           s = s.replace('        int yy = panel.y + 72 + (int)i * 28;',
                         '        int row_step = (int)((panel.h - 130) / (sizeof(items)/sizeof(items[0])));\\n        if (row_step > 28) row_step = 28; if (row_step < 16) row_step = 16;\\n        int yy = panel.y + 72 + (int)i * row_step;', 1)
-          nav_pattern = r'if\\s*\\(\\s*up\\s*\\)\\s*selected\\s*=\\s*selected\\s*\\?\\s*selected\\s*-\\s*1\\s*:\\s*12\\s*;\\s*if\\s*\\(\\s*down\\s*\\)\\s*selected\\s*=\\s*\\(\\s*selected\\s*\\+\\s*1\\s*\\)\\s*%\\s*13\\s*;'
-          s, nav_count = re.subn(nav_pattern, 'if(up) selected=selected?selected-1:13;\\n        if(down) selected=(selected+1)%14;', s, count=1)
+          nav_pattern = r'if\s*\(\s*up\s*\)\s*selected\s*=\s*selected\s*\?\s*selected\s*-\s*1\s*:\s*12\s*;\s*if\s*\(\s*down\s*\)\s*selected\s*=\s*\(\s*selected\s*\+\s*1\s*\)\s*%\s*13\s*;'
+          s, nav_count = re.subn(nav_pattern, 'if(up) selected=selected?selected-1:13;\n        if(down) selected=(selected+1)%14;', s, count=1)
           if nav_count != 1:
               raise SystemExit("Stage34: pause menu navigation block not found (whitespace-tolerant match also failed)")
           old_actions = '''            case 9:if(thor_libretro_backend_save_state("userdata/saves/GZ.state"))snprintf(message,sizeof(message),"STATE SAVED");else snprintf(message,sizeof(message),"SAVE STATE NOT SUPPORTED / FAILED");break;

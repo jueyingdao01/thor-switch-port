@@ -15,3 +15,5 @@ Retry after fixing CMake Winsock newline escaping.
 2026-12-30: audit audio buffering, DualSense mappings, multi-slot save states, and fix PowerShell smoke-test exit propagation.
 
 Stage 34: bounded audio queue, 8 save slots, gamepad hotplug
+
+Stage 34 patch anchor correction

@@ -160,6 +160,73 @@ jobs:
           s = s.replace('SDL_CloseAudio();', 'SDL_DestroyAudioStream(g_audio_stream); g_audio_stream = NULL;')
           s = s.replace('if (g_audio_ready) SDL_DestroyAudioStream(g_audio_stream); g_audio_stream = NULL;', 'if (g_audio_ready) { SDL_DestroyAudioStream(g_audio_stream); g_audio_stream = NULL; }')
           s = s.replace('if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD) != 0)', 'if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD))')
+          # Stage 34: bound SDL3 stream backlog to prevent delayed audio after slow frames.
+          old_audio = """static void audio_sink(void *unused, const int16_t *pcm, size_t frames, unsigned rate) {
+              (void)unused; (void)rate;
+              if (g_audio_stream && pcm && frames)
+                  (void)SDL_PutAudioStreamData(g_audio_stream, pcm, (int)(frames * 2u * sizeof(int16_t)));
+          }"""
+          new_audio = """static void audio_sink(void *unused, const int16_t *pcm, size_t frames, unsigned rate) {
+              (void)unused; (void)rate;
+              if (!g_audio_stream || !pcm || !frames) return;
+              /* Keep at most about 100 ms queued; discard stale audio after a stall. */
+              const int max_queued_bytes = 48000 * 2 * (int)sizeof(int16_t) / 10;
+              if (SDL_GetAudioStreamQueued(g_audio_stream) > max_queued_bytes)
+                  (void)SDL_ClearAudioStream(g_audio_stream);
+              (void)SDL_PutAudioStreamData(g_audio_stream, pcm, (int)(frames * 2u * sizeof(int16_t)));
+          }"""
+          if old_audio not in s:
+              raise SystemExit("Stage34: expected SDL3 audio_sink implementation not found")
+          s = s.replace(old_audio, new_audio, 1)
+          # Eight persistent save slots, selected independently from save/load.
+          s = s.replace("static SDL_GamepadButton g_controller_buttons[12];",
+                        "static SDL_GamepadButton g_controller_buttons[12];\\nstatic unsigned g_save_slot = 0;")
+          old_items = 'static const char *items[] = {"RESUME", "KEYBOARD BINDINGS", "CONTROLLER BUTTONS", "CONTROLLER MAPPING", "ASPECT RATIO", "RESOLUTION", "FRAME RATE", "FULLSCREEN", "VIDEO FILTER", "SAVE STATE", "LOAD STATE", "RESTART GAME", "QUIT GAME"};'
+          new_items = 'static const char *items[] = {"RESUME", "KEYBOARD BINDINGS", "CONTROLLER BUTTONS", "CONTROLLER MAPPING", "ASPECT RATIO", "RESOLUTION", "FRAME RATE", "FULLSCREEN", "VIDEO FILTER", "SAVE STATE", "LOAD STATE", "CHANGE SAVE SLOT", "RESTART GAME", "QUIT GAME"};'
+          if old_items not in s:
+              raise SystemExit("Stage34: pause menu item list not found")
+          s = s.replace(old_items, new_items, 1)
+          s = s.replace('    draw_text(r, panel.x + 32, panel.y + 22, "THE STORY OF THOR - PAUSE", 3, (SDL_Color){235,195,100,255});',
+                        '    draw_text(r, panel.x + 32, panel.y + 22, "THE STORY OF THOR - PAUSE", 3, (SDL_Color){235,195,100,255});\\n    char slot_info[40]; snprintf(slot_info, sizeof(slot_info), "CURRENT SAVE SLOT: %u / 8", g_save_slot + 1u);\\n    draw_text(r, panel.x + 32, panel.y + 50, slot_info, 1, (SDL_Color){170,190,215,255});')
+          s = s.replace('        int yy = panel.y + 72 + (int)i * 28;',
+                        '        int row_step = (int)((panel.h - 130) / (sizeof(items)/sizeof(items[0])));\\n        if (row_step > 28) row_step = 28; if (row_step < 16) row_step = 16;\\n        int yy = panel.y + 72 + (int)i * row_step;', 1)
+          old_nav = '        if(up) selected=selected?selected-1:12;\\n        if(down) selected=(selected+1)%13;'
+          new_nav = '        if(up) selected=selected?selected-1:13;\\n        if(down) selected=(selected+1)%14;'
+          if old_nav not in s:
+              raise SystemExit("Stage34: pause menu navigation block not found")
+          s = s.replace(old_nav, new_nav, 1)
+          old_actions = '''            case 9:if(thor_libretro_backend_save_state("userdata/saves/GZ.state"))snprintf(message,sizeof(message),"STATE SAVED");else snprintf(message,sizeof(message),"SAVE STATE NOT SUPPORTED / FAILED");break;
+              case 10:if(thor_libretro_backend_load_state("userdata/saves/GZ.state"))snprintf(message,sizeof(message),"STATE LOADED");else snprintf(message,sizeof(message),"NO STATE / LOAD FAILED");break;
+              case 11:return PAUSE_RESTART;
+              case 12:return PAUSE_QUIT;'''
+          new_actions = '''            case 9: { char path[128]; snprintf(path,sizeof(path),"userdata/saves/GZ_slot%u.state",g_save_slot+1u); if(thor_libretro_backend_save_state(path))snprintf(message,sizeof(message),"SLOT %u SAVED",g_save_slot+1u);else snprintf(message,sizeof(message),"SLOT %u SAVE FAILED",g_save_slot+1u); break; }
+              case 10: { char path[128]; snprintf(path,sizeof(path),"userdata/saves/GZ_slot%u.state",g_save_slot+1u); if(thor_libretro_backend_load_state(path))snprintf(message,sizeof(message),"SLOT %u LOADED",g_save_slot+1u);else snprintf(message,sizeof(message),"SLOT %u EMPTY / LOAD FAILED",g_save_slot+1u); break; }
+              case 11:g_save_slot=(g_save_slot+1u)%8u;snprintf(message,sizeof(message),"CURRENT SAVE SLOT: %u / 8",g_save_slot+1u);break;
+              case 12:return PAUSE_RESTART;
+              case 13:return PAUSE_QUIT;'''
+          if old_actions not in s:
+              raise SystemExit("Stage34: save/load switch cases not found")
+          s = s.replace(old_actions, new_actions, 1)
+          # Detect DualSense and other SDL gamepads connected after launch, and recover after removal.
+          old_events = '''        while (SDL_PollEvent(&ev)) {
+                      if (ev.type == SDL_EVENT_QUIT) running = false;'''
+          new_events = '''        while (SDL_PollEvent(&ev)) {
+                      if (ev.type == SDL_EVENT_GAMEPAD_ADDED && !pad) {
+                          pad = SDL_OpenGamepad(ev.gdevice.which);
+                      } else if (ev.type == SDL_EVENT_GAMEPAD_REMOVED && pad &&
+                                 SDL_GetGamepadID(pad) == ev.gdevice.which) {
+                          SDL_CloseGamepad(pad);
+                          pad = NULL;
+                          int available_count = 0;
+                          SDL_JoystickID *available_ids = SDL_GetGamepads(&available_count);
+                          for (int gi = 0; available_ids && gi < available_count && !pad; ++gi)
+                              pad = SDL_OpenGamepad(available_ids[gi]);
+                          SDL_free(available_ids);
+                      }
+                      if (ev.type == SDL_EVENT_QUIT) running = false;'''
+          if old_events not in s:
+              raise SystemExit("Stage34: main SDL event loop not found")
+          s = s.replace(old_events, new_events, 1)
           p.write_text(s)
           p = Path("tests/test_input_map.c")
           s = p.read_text().replace('"/tmp/thor-input-config-test.cfg"', '"thor-input-config-test.cfg"').replace('"/tmp/thor-input-config-invalid.cfg"', '"thor-input-config-invalid.cfg"')

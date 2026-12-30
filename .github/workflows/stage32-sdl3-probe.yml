@@ -194,18 +194,15 @@ jobs:
           s, nav_count = re.subn(nav_pattern, 'if(up) selected=selected?selected-1:13;\n        if(down) selected=(selected+1)%14;', s, count=1)
           if nav_count != 1:
               raise SystemExit("Stage34: pause menu navigation block not found (whitespace-tolerant match also failed)")
-          old_actions = '''            case 9:if(thor_libretro_backend_save_state("userdata/saves/GZ.state"))snprintf(message,sizeof(message),"STATE SAVED");else snprintf(message,sizeof(message),"SAVE STATE NOT SUPPORTED / FAILED");break;
-            case 10:if(thor_libretro_backend_load_state("userdata/saves/GZ.state"))snprintf(message,sizeof(message),"STATE LOADED");else snprintf(message,sizeof(message),"NO STATE / LOAD FAILED");break;
-            case 11:return PAUSE_RESTART;
-            case 12:return PAUSE_QUIT;'''
-          new_actions = '''            case 9: { char path[128]; snprintf(path,sizeof(path),"userdata/saves/GZ_slot%u.state",g_save_slot+1u); if(thor_libretro_backend_save_state(path))snprintf(message,sizeof(message),"SLOT %u SAVED",g_save_slot+1u);else snprintf(message,sizeof(message),"SLOT %u SAVE FAILED",g_save_slot+1u); break; }
-            case 10: { char path[128]; snprintf(path,sizeof(path),"userdata/saves/GZ_slot%u.state",g_save_slot+1u); if(thor_libretro_backend_load_state(path))snprintf(message,sizeof(message),"SLOT %u LOADED",g_save_slot+1u);else snprintf(message,sizeof(message),"SLOT %u EMPTY / LOAD FAILED",g_save_slot+1u); break; }
-            case 11:g_save_slot=(g_save_slot+1u)%8u;snprintf(message,sizeof(message),"CURRENT SAVE SLOT: %u / 8",g_save_slot+1u);break;
-            case 12:return PAUSE_RESTART;
-            case 13:return PAUSE_QUIT;'''
-          if old_actions not in s:
-              raise SystemExit("Stage34: save/load switch cases not found")
-          s = s.replace(old_actions, new_actions, 1)
+          actions_pattern = r'case\s+9\s*:\s*if\s*\(\s*thor_libretro_backend_save_state\("userdata/saves/GZ\.state"\)\).*?case\s+12\s*:\s*return\s+PAUSE_QUIT\s*;'
+          new_actions = """case 9: { char path[128]; snprintf(path,sizeof(path),"userdata/saves/GZ_slot%u.state",g_save_slot+1u); if(thor_libretro_backend_save_state(path))snprintf(message,sizeof(message),"SLOT %u SAVED",g_save_slot+1u);else snprintf(message,sizeof(message),"SLOT %u SAVE FAILED",g_save_slot+1u); break; }
+          case 10: { char path[128]; snprintf(path,sizeof(path),"userdata/saves/GZ_slot%u.state",g_save_slot+1u); if(thor_libretro_backend_load_state(path))snprintf(message,sizeof(message),"SLOT %u LOADED",g_save_slot+1u);else snprintf(message,sizeof(message),"SLOT %u EMPTY / LOAD FAILED",g_save_slot+1u); break; }
+          case 11:g_save_slot=(g_save_slot+1u)%8u;snprintf(message,sizeof(message),"CURRENT SAVE SLOT: %u / 8",g_save_slot+1u);break;
+          case 12:return PAUSE_RESTART;
+          case 13:return PAUSE_QUIT;"""
+          s, action_count = re.subn(actions_pattern, new_actions, s, count=1, flags=re.S)
+          if action_count != 1:
+              raise SystemExit("Stage34: save/load switch cases not found (regex match failed)")
           # Detect DualSense and other SDL gamepads connected after launch, and recover after removal.
           old_events = '''        while (SDL_PollEvent(&ev)) {
                       if (ev.type == SDL_EVENT_QUIT) running = false;'''

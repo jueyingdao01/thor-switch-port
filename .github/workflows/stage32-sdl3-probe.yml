@@ -202,6 +202,26 @@ jobs:
           fi
           test -s dist/thor_pc.exe
           test -s dist/SDL3.dll
+      - name: Windows executable and DLL startup smoke test
+        shell: pwsh
+        run: |
+          Push-Location "src/dist"
+          try {
+            $output = & .\thor_pc.exe 2>&1
+            $exitCode = $LASTEXITCODE
+            $text = ($output | Out-String)
+            Write-Host $text
+            if ($exitCode -ne 2) {
+              throw "Expected no-ROM exit code 2, got $exitCode"
+            }
+            if ($text -notmatch "ROM load failed" -or $text -notmatch "Usage: thor_pc.exe") {
+              throw "Executable did not reach the expected ROM validation path"
+            }
+            Write-Host "PASS: Windows loaded thor_pc.exe and its packaged DLL dependencies."
+          }
+          finally {
+            Pop-Location
+          }
       - name: Upload Windows x64 SDL3 build
         uses: actions/upload-artifact@v4
         with:

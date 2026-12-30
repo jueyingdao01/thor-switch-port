@@ -186,5 +186,26 @@ jobs:
         run: |
           cd src
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DTHOR_BUILD_PC=ON -DTHOR_BLASTEM_CORE="$PWD/cores/libblastem_libretro_pc.a" -DCMAKE_EXE_LINKER_FLAGS=-lws2_32
-          cmake --build build --parallel --target thor_pc
+          cmake --build build --parallel
           ctest --test-dir build --output-on-failure
+          mkdir -p dist
+          cp build/thor_pc.exe dist/
+          cp /mingw64/bin/SDL3.dll dist/
+          ldd build/thor_pc.exe | awk '/=> \/mingw64\// {print $3}' | while read -r dll; do
+            [ -f "$dll" ] && cp -u "$dll" dist/
+          done
+          echo "--- PE imports ---"
+          objdump -p dist/thor_pc.exe | grep -E 'DLL Name: (SDL|libgcc|libstdc|libwinpthread)' || true
+          objdump -p dist/thor_pc.exe | grep -qi 'DLL Name: SDL3.dll'
+          if objdump -p dist/thor_pc.exe | grep -qi 'DLL Name: SDL2.dll'; then
+            echo "Unexpected SDL2 dependency"; exit 1
+          fi
+          test -s dist/thor_pc.exe
+          test -s dist/SDL3.dll
+      - name: Upload Windows x64 SDL3 build
+        uses: actions/upload-artifact@v4
+        with:
+          name: thor-pc-windows-x64-sdl3
+          path: src/dist/*
+          if-no-files-found: error
+          retention-days: 14

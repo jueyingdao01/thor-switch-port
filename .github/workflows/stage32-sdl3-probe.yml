@@ -182,6 +182,15 @@ jobs:
           sed -n '65,125p' CMakeLists.txt
           echo "--- Core path references ---"
           grep -RniE 'BLASTEM|CORE_PATH|libblastem' CMakeLists.txt cmake source adapters 2>/dev/null | head -120 || true
+      - name: Audit audio, gamepad and save-state paths
+        run: |
+          cd src
+          echo "--- Audio queue and resampler ---"
+          sed -n '1,260p' source/audio_queue.h source/audio_queue.c source/audio_resampler.h source/audio_resampler.c
+          echo "--- Libretro save-state and input callbacks ---"
+          grep -nE -C 5 'serialize|unserialize|retro_serialize|retro_unserialize|save_state|load_state|audio_sample|audio_batch|input_poll|input_state|gamepad|joypad' adapters/libretro/libretro_backend.c adapters/libretro/libretro_backend.h source/core_bridge.c source/core_bridge.h || true
+          echo "--- Frontend audio/gamepad/save-state paths ---"
+          grep -nE -C 5 'audio_sink|SDL_PutAudioStreamData|SDL_OpenAudioDeviceStream|SDL_GetAudioStreamQueued|SDL_GetGamepads|SDL_OpenGamepad|SDL_EVENT_GAMEPAD|save_state|load_state|SDL_GAMEPAD_TYPE|SDL_GetGamepadType' source/pc_main.c || true
       - name: Compile against SDL3 and report migration errors
         run: |
           cd src
@@ -218,9 +227,11 @@ jobs:
               throw "Executable did not reach the expected ROM validation path"
             }
             Write-Host "PASS: Windows loaded thor_pc.exe and its packaged DLL dependencies."
+            $global:LASTEXITCODE = 0
           }
           finally {
             Pop-Location
+            $global:LASTEXITCODE = 0
           }
       - name: Upload Windows x64 SDL3 build
         uses: actions/upload-artifact@v4

@@ -223,6 +223,46 @@ jobs:
           if old_events not in s:
               raise SystemExit("Stage34: main SDL event loop not found")
           s = s.replace(old_events, new_events, 1)
+          # Stage 35: prefer a recognized DualSense (PS5) when several pads are connected.
+          gamepad_helper = """static SDL_Gamepad *open_preferred_gamepad(void) {
+              int count = 0;
+              SDL_JoystickID *ids = SDL_GetGamepads(&count);
+              SDL_Gamepad *fallback = NULL;
+              for (int i = 0; ids && i < count; ++i) {
+                  SDL_Gamepad *candidate = SDL_OpenGamepad(ids[i]);
+                  if (!candidate) continue;
+                  if (SDL_GetGamepadType(candidate) == SDL_GAMEPAD_TYPE_PS5) {
+                      if (fallback) SDL_CloseGamepad(fallback);
+                      fallback = candidate;
+                      break;
+                  }
+                  if (!fallback) fallback = candidate;
+                  else SDL_CloseGamepad(candidate);
+              }
+              SDL_free(ids);
+              return fallback;
+          }
+
+          """
+          marker = "static void audio_sink("
+          if marker not in s:
+              raise SystemExit("Stage35: audio sink insertion marker not found")
+          s = s.replace(marker, gamepad_helper + marker, 1)
+          old_init = """int gamepad_count = 0;
+              SDL_JoystickID *gamepad_ids = SDL_GetGamepads(&gamepad_count);
+              if (gamepad_ids && gamepad_count > 0) pad = SDL_OpenGamepad(gamepad_ids[0]);
+              SDL_free(gamepad_ids);"""
+          if old_init not in s:
+              raise SystemExit("Stage35: initial gamepad enumeration block not found")
+          s = s.replace(old_init, "pad = open_preferred_gamepad();", 1)
+          old_reopen = """int available_count = 0;
+                          SDL_JoystickID *available_ids = SDL_GetGamepads(&available_count);
+                          for (int gi = 0; available_ids && gi < available_count && !pad; ++gi)
+                              pad = SDL_OpenGamepad(available_ids[gi]);
+                          SDL_free(available_ids);"""
+          if old_reopen not in s:
+              raise SystemExit("Stage35: gamepad reconnect block not found")
+          s = s.replace(old_reopen, "pad = open_preferred_gamepad();", 1)
           p.write_text(s)
           p = Path("tests/test_input_map.c")
           s = p.read_text().replace('"/tmp/thor-input-config-test.cfg"', '"thor-input-config-test.cfg"').replace('"/tmp/thor-input-config-invalid.cfg"', '"thor-input-config-invalid.cfg"')

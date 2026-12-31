@@ -256,6 +256,142 @@ jobs:
           s, reopen_count = re.subn(reopen_pattern, "pad = open_preferred_gamepad();", s, count=1)
           if reopen_count != 1:
               raise SystemExit("Stage35: gamepad reconnect block not found (regex)")
+          # Stage 36: render a persistent desktop menu bar with mouse-operated dropdowns.
+          menu_code = r"""
+          static int g_top_menu_open = -1;
+          static char g_menu_status[64] = "READY";
+          static const char *g_top_headers[] = {"FILE", "SETTINGS", "INPUT", "VIEW", "HELP"};
+          static const int g_top_x[] = {8, 72, 172, 230, 294};
+          static const int g_top_w[] = {58, 94, 54, 56, 56};
+          static const char *g_top_items[5][5] = {
+              {"QUICK SAVE", "QUICK LOAD", "NEXT SAVE SLOT", "RESTART GAME", "EXIT"},
+              {"RESOLUTION", "VIDEO FILTER", "FRAME LIMIT", "FULLSCREEN", "ASPECT RATIO"},
+              {"KEYBOARD", "CONTROLLER", "CONTROLLER MAPPING", NULL, NULL},
+              {"ASPECT RATIO", "FULLSCREEN", "VIDEO FILTER", NULL, NULL},
+              {"CONTROLS HELP", "ABOUT", NULL, NULL, NULL}
+          };
+          static const int g_top_actions[5][5] = {
+              {1,2,3,4,5}, {6,7,8,9,10}, {11,12,13,0,0}, {14,15,16,0,0}, {17,18,0,0,0}
+          };
+          static int top_menu_count(int menu) {
+              int n = 0; if (menu < 0 || menu >= 5) return 0;
+              while (n < 5 && g_top_items[menu][n]) ++n;
+              return n;
+          }
+          static void draw_top_menu(SDL_Window *window, SDL_Renderer *r) {
+              int w = 0, h = 0; SDL_GetCurrentRenderOutputSize(r, &w, &h);
+              SDL_FRect bar = {0,0,(float)w,28};
+              SDL_SetRenderDrawColor(r, 12,18,30,255); SDL_RenderFillRect(r,&bar);
+              SDL_FRect line = {0,27,(float)w,1};
+              SDL_SetRenderDrawColor(r, 76,100,132,255); SDL_RenderFillRect(r,&line);
+              for (int i=0;i<5;++i) {
+                  SDL_FRect head = {(float)g_top_x[i],2,(float)g_top_w[i],23};
+                  if (g_top_menu_open==i) { SDL_SetRenderDrawColor(r,54,82,120,255); SDL_RenderFillRect(r,&head); }
+                  draw_text(r,g_top_x[i]+7,9,g_top_headers[i],1,(SDL_Color){235,240,248,255});
+              }
+              if (g_top_menu_open>=0) {
+                  int n=top_menu_count(g_top_menu_open);
+                  SDL_FRect drop={(float)g_top_x[g_top_menu_open],28,210,(float)(n*22+4)};
+                  SDL_SetRenderDrawColor(r,22,31,49,255); SDL_RenderFillRect(r,&drop);
+                  SDL_SetRenderDrawColor(r,90,112,145,255); SDL_RenderRect(r,&drop);
+                  for(int j=0;j<n;++j) {
+                      SDL_FRect row={drop.x+2,drop.y+2+j*22,206,22};
+                      int mx=0,my=0; float fx=0,fy=0;
+                      SDL_GetMouseState(&fx,&fy);
+                      int ww=0,wh=0; SDL_GetWindowSize(window,&ww,&wh);
+                      if(ww>0&&wh>0){fx*=((float)w/ww);fy*=((float)h/wh);}
+                      if(fx>=row.x&&fx<row.x+row.w&&fy>=row.y&&fy<row.y+row.h){
+                          SDL_SetRenderDrawColor(r,54,91,142,255);SDL_RenderFillRect(r,&row);
+                      }
+                      draw_text(r,(int)row.x+8,(int)row.y+7,g_top_items[g_top_menu_open][j],1,(SDL_Color){225,232,242,255});
+                  }
+              }
+              if(g_menu_status[0]) draw_text(r,w-150,9,g_menu_status,1,(SDL_Color){190,205,225,255});
+          }
+          static int top_menu_click(SDL_Window *window, SDL_Renderer *r, float x, float y) {
+              int w=0,h=0,ww=0,wh=0; SDL_GetCurrentRenderOutputSize(r,&w,&h); SDL_GetWindowSize(window,&ww,&wh);
+              if(ww>0&&wh>0){x*=((float)w/ww);y*=((float)h/wh);}
+              if(y>=0&&y<28){
+                  for(int i=0;i<5;++i) if(x>=g_top_x[i]&&x<g_top_x[i]+g_top_w[i]){
+                      g_top_menu_open=(g_top_menu_open==i)?-1:i; return 0;
+                  }
+              }
+              if(g_top_menu_open>=0){
+                  int n=top_menu_count(g_top_menu_open);
+                  if(x>=g_top_x[g_top_menu_open]&&x<g_top_x[g_top_menu_open]+210&&y>=28&&y<28+n*22+4){
+                      int row=(int)(y-30)/22; int action=(row>=0&&row<n)?g_top_actions[g_top_menu_open][row]:0;
+                      g_top_menu_open=-1; return action;
+                  }
+              }
+              g_top_menu_open=-1; return 0;
+          }
+          static bool top_menu_save_state(bool load) {
+              char *base=SDL_GetPrefPath("Thor PC Port","The Story of Thor");
+              if(!base){snprintf(g_menu_status,sizeof(g_menu_status),"SAVE PATH FAILED");return false;}
+              char dir[1024],path[2048];
+              snprintf(dir,sizeof(dir),"%ssaves",base);
+              bool dir_ok=SDL_CreateDirectory(dir);
+              snprintf(path,sizeof(path),"%s/GZ_slot%u.state",dir,g_save_slot+1u);
+              bool ok=dir_ok&&(load?thor_libretro_backend_load_state(path):thor_libretro_backend_save_state(path));
+              SDL_free(base);
+              snprintf(g_menu_status,sizeof(g_menu_status),"SLOT %u %s",g_save_slot+1u,ok?(load?"LOADED":"SAVED"):(load?"LOAD FAILED":"SAVE FAILED"));
+              return ok;
+          }
+          """
+          marker = "static void draw_pause_menu("
+          if marker not in s:
+              raise SystemExit("Stage36: draw_pause_menu marker not found")
+          s = s.replace(marker, menu_code + "\n" + marker, 1)
+          # Place the game viewport below the persistent menu bar.
+          old_view = """int dw = ww, dh = g_widescreen ? wh : (ww * 3) / 4;
+                  if (!g_widescreen && dh > wh) { dh = wh; dw = (wh * 4) / 3; }
+                  SDL_FRect dst = {(ww - dw) / 2, (wh - dh) / 2, dw, dh};
+                  SDL_RenderTexture(renderer, texture, NULL, &dst); SDL_RenderPresent(renderer);"""
+          new_view = """int menu_h = 28, game_h = wh - menu_h;
+                  int dw = ww, dh = g_widescreen ? game_h : (ww * 3) / 4;
+                  if (!g_widescreen && dh > game_h) { dh = game_h; dw = (game_h * 4) / 3; }
+                  SDL_FRect dst = {(ww - dw) / 2, menu_h + (game_h - dh) / 2, dw, dh};
+                  SDL_RenderTexture(renderer, texture, NULL, &dst);
+                  draw_top_menu(window, renderer);
+                  SDL_RenderPresent(renderer);"""
+          if old_view not in s:
+              raise SystemExit("Stage36: main viewport render block not found")
+          s = s.replace(old_view,new_view,1)
+          # Route mouse menu selections through existing settings, input and core APIs.
+          event_anchor = """            if (ev.type == SDL_EVENT_QUIT) running = false;
+            if (ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat && ev.key.scancode == SDL_SCANCODE_ESCAPE) {"""
+          event_code = """            if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN && ev.button.button == SDL_BUTTON_LEFT) {
+                int action = top_menu_click(window, renderer, ev.button.x, ev.button.y);
+                switch(action) {
+                    case 1: (void)top_menu_save_state(false); break;
+                    case 2: (void)top_menu_save_state(true); break;
+                    case 3: g_save_slot=(g_save_slot+1u)%8u; snprintf(g_menu_status,sizeof(g_menu_status),"SAVE SLOT %u / 8",g_save_slot+1u); break;
+                    case 4: thor_core_stop(&runtime); if(!thor_core_start(&runtime,&backend,rom.data,rom.size)) running=false; sim_accumulator=0.0; previous_counter=SDL_GetPerformanceCounter(); break;
+                    case 5: running=false; break;
+                    case 6: { unsigned old=g_mode_index; g_mode_index=(g_mode_index+1u)%(unsigned)MODE_COUNT; if(!apply_display_mode(window)){g_mode_index=old;(void)apply_display_mode(window);snprintf(g_menu_status,sizeof(g_menu_status),"MODE UNAVAILABLE");}else{save_display_config();snprintf(g_menu_status,sizeof(g_menu_status),"%s",g_modes[g_mode_index].name);} break; }
+                    case 7: g_video_filter=(ThorVideoFilter)(((unsigned)g_video_filter+1u)%THOR_FILTER_COUNT); save_display_config(); snprintf(g_menu_status,sizeof(g_menu_status),"FILTER %s",thor_video_filter_name(g_video_filter)); break;
+                    case 8: { unsigned old=g_fps_index; g_fps_index=(g_fps_index+1u)%(unsigned)FPS_COUNT; if(g_fullscreen&&!apply_display_mode(window)){g_fps_index=old;(void)apply_display_mode(window);snprintf(g_menu_status,sizeof(g_menu_status),"FRAME MODE FAILED");}else{save_display_config();snprintf(g_menu_status,sizeof(g_menu_status),"FRAME LIMIT UPDATED");} break; }
+                    case 9: g_fullscreen=!g_fullscreen; if(!apply_display_mode(window)){g_fullscreen=!g_fullscreen;(void)apply_display_mode(window);snprintf(g_menu_status,sizeof(g_menu_status),"FULLSCREEN FAILED");}else{save_display_config();snprintf(g_menu_status,sizeof(g_menu_status),"FULLSCREEN UPDATED");} break;
+                    case 10: case 14: g_widescreen=!g_widescreen; save_display_config(); snprintf(g_menu_status,sizeof(g_menu_status),"ASPECT %s",g_widescreen?"16:9":"4:3"); break;
+                    case 11: keyboard_bind_loop(window,renderer); SDL_FlushEvents(SDL_EVENT_FIRST,SDL_EVENT_LAST); break;
+                    case 12: controller_bind_loop(window,renderer); SDL_FlushEvents(SDL_EVENT_FIRST,SDL_EVENT_LAST); break;
+                    case 13: controller_mapping_loop(window,renderer,&cfg); SDL_FlushEvents(SDL_EVENT_FIRST,SDL_EVENT_LAST); break;
+                    case 15: g_fullscreen=!g_fullscreen; if(!apply_display_mode(window)){g_fullscreen=!g_fullscreen;(void)apply_display_mode(window);}else save_display_config(); break;
+                    case 16: g_video_filter=(ThorVideoFilter)(((unsigned)g_video_filter+1u)%THOR_FILTER_COUNT);save_display_config();break;
+                    case 17: settings_loop(window,renderer,&cfg); SDL_FlushEvents(SDL_EVENT_FIRST,SDL_EVENT_LAST); break;
+                    case 18: snprintf(g_menu_status,sizeof(g_menu_status),"THOR PC PORT - SDL3"); break;
+                    default: break;
+                }
+            }
+            if (ev.type == SDL_EVENT_QUIT) running = false;
+            if (ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat && ev.key.scancode == SDL_SCANCODE_ESCAPE) {"""
+          if event_anchor not in s:
+              raise SystemExit("Stage36: main event-loop insertion anchor not found")
+          s = s.replace(event_anchor,event_code,1)
+          # Preserve menu access after the legacy pause overlay returns.
+          s = s.replace('if (ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat && ev.key.scancode == SDL_SCANCODE_ESCAPE) {',
+                        'if (ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat && ev.key.scancode == SDL_SCANCODE_ESCAPE) {',1)
+          p.write_text(s)
           p.write_text(s)
           p = Path("tests/test_input_map.c")
           s = p.read_text().replace('"/tmp/thor-input-config-test.cfg"', '"thor-input-config-test.cfg"').replace('"/tmp/thor-input-config-invalid.cfg"', '"thor-input-config-invalid.cfg"')

@@ -248,21 +248,14 @@ jobs:
           if marker not in s:
               raise SystemExit("Stage35: audio sink insertion marker not found")
           s = s.replace(marker, gamepad_helper + marker, 1)
-          old_init = """int gamepad_count = 0;
-              SDL_JoystickID *gamepad_ids = SDL_GetGamepads(&gamepad_count);
-              if (gamepad_ids && gamepad_count > 0) pad = SDL_OpenGamepad(gamepad_ids[0]);
-              SDL_free(gamepad_ids);"""
-          if old_init not in s:
-              raise SystemExit("Stage35: initial gamepad enumeration block not found")
-          s = s.replace(old_init, "pad = open_preferred_gamepad();", 1)
-          old_reopen = """int available_count = 0;
-                          SDL_JoystickID *available_ids = SDL_GetGamepads(&available_count);
-                          for (int gi = 0; available_ids && gi < available_count && !pad; ++gi)
-                              pad = SDL_OpenGamepad(available_ids[gi]);
-                          SDL_free(available_ids);"""
-          if old_reopen not in s:
-              raise SystemExit("Stage35: gamepad reconnect block not found")
-          s = s.replace(old_reopen, "pad = open_preferred_gamepad();", 1)
+          init_pattern = r'int gamepad_count\\s*=\\s*0;\\s*SDL_JoystickID \\*gamepad_ids\\s*=\\s*SDL_GetGamepads\\(&gamepad_count\\);\\s*if \\(gamepad_ids && gamepad_count > 0\\) pad = SDL_OpenGamepad\\(gamepad_ids\\[0\\]\\);\\s*SDL_free\\(gamepad_ids\\);'
+          s, init_count = re.subn(init_pattern, "pad = open_preferred_gamepad();", s, count=1)
+          if init_count != 1:
+              raise SystemExit("Stage35: initial gamepad enumeration block not found (regex)")
+          reopen_pattern = r'int available_count\\s*=\\s*0;\\s*SDL_JoystickID \\*available_ids\\s*=\\s*SDL_GetGamepads\\(&available_count\\);\\s*for \\(int gi = 0; available_ids && gi < available_count && !pad; \\+\\+gi\\)\\s*pad = SDL_OpenGamepad\\(available_ids\\[gi\\]\\);\\s*SDL_free\\(available_ids\\);'
+          s, reopen_count = re.subn(reopen_pattern, "pad = open_preferred_gamepad();", s, count=1)
+          if reopen_count != 1:
+              raise SystemExit("Stage35: gamepad reconnect block not found (regex)")
           p.write_text(s)
           p = Path("tests/test_input_map.c")
           s = p.read_text().replace('"/tmp/thor-input-config-test.cfg"', '"thor-input-config-test.cfg"').replace('"/tmp/thor-input-config-invalid.cfg"', '"thor-input-config-invalid.cfg"')

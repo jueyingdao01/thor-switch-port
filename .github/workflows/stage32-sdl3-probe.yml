@@ -170,7 +170,7 @@ jobs:
               (void)unused; (void)rate;
               if (!g_audio_stream || !pcm || !frames) return;
               /* Keep at most about 100 ms queued; discard stale audio after a stall. */
-              const int max_queued_bytes = 48000 * 2 * (int)sizeof(int16_t) / 10;
+              const int max_queued_bytes = 48000 * 2 * (int)sizeof(int16_t) * 60 / 1000;
               if (SDL_GetAudioStreamQueued(g_audio_stream) > max_queued_bytes)
                   (void)SDL_ClearAudioStream(g_audio_stream);
               (void)SDL_PutAudioStreamData(g_audio_stream, pcm, (int)(frames * 2u * sizeof(int16_t)));

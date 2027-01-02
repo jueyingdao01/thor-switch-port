@@ -385,7 +385,7 @@ jobs:
             }
             if (ev.type == SDL_EVENT_QUIT) running = false;
             if (ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat && ev.key.scancode == SDL_SCANCODE_ESCAPE) {"""
-          quit_match = re.search(r'(?m)^[ \\t]*if \\(ev\\.type == SDL_EVENT_QUIT\\) running = false;', s)
+          quit_match = re.search(r'(?m)^[ \t]*if \(ev\.type == SDL_EVENT_QUIT\) running = false;', s)
           if not quit_match:
               raise SystemExit("Stage36: SDL quit event insertion point not found")
           mouse_block = event_code.split("            if (ev.type == SDL_EVENT_QUIT)")[0]

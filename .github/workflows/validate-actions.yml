@@ -5,9 +5,15 @@ on:
     paths:
       - "stage32-sdl3-trigger.txt"
       - ".github/workflows/validate-actions.yml"
+      - ".github/workflows/stage32-sdl3-probe.yml"
 jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - name: Runner availability
         run: echo "GitHub Actions runner is available"
+      - name: Validate SDL3 workflow syntax
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash | bash -s -- latest
+          ./actionlint .github/workflows/stage32-sdl3-probe.yml

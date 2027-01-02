@@ -467,6 +467,7 @@ jobs:
           cd src
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DTHOR_BUILD_PC=ON -DTHOR_BLASTEM_CORE="$PWD/cores/libblastem_libretro_pc.a" -DCMAKE_EXE_LINKER_FLAGS=-lws2_32
           cmake --build build --parallel
+          mkdir -p /tmp
           ctest --test-dir build --output-on-failure
           mkdir -p dist
           cp build/thor_pc.exe dist/

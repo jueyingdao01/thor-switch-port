@@ -385,46 +385,11 @@ jobs:
             }
             if (ev.type == SDL_EVENT_QUIT) running = false;
             if (ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat && ev.key.scancode == SDL_SCANCODE_ESCAPE) {"""
-          quit_anchor = re.search(r'(?m)^(\\s*)if \\(ev\\.type == SDL_EVENT_QUIT\\) running = false;', s)
-          if not quit_anchor:
-              raise SystemExit("Stage36: SDL_EVENT_QUIT event-loop anchor not found")
-          mouse_code = """if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN && ev.button.button == SDL_BUTTON_LEFT) {
-                  int action = top_menu_click(window, renderer, ev.button.x, ev.button.y);
-                  switch(action) {
-                      case 1: (void)top_menu_save_state(false); break;
-                      case 2: (void)top_menu_save_state(true); break;
-                      case 3: g_save_slot=(g_save_slot+1u)%8u; snprintf(g_menu_status,sizeof(g_menu_status),"SAVE SLOT %u / 8",g_save_slot+1u); break;
-                      case 4: thor_core_stop(&runtime); if(!thor_core_start(&runtime,&backend,rom.data,rom.size)) running=false; sim_accumulator=0.0; previous_counter=SDL_GetPerformanceCounter(); break;
-                      case 5: running=false; break;
-                      case 6: { unsigned old=g_mode_index; g_mode_index=(g_mode_index+1u)%(unsigned)MODE_COUNT; if(!apply_display_mode(window)){g_mode_index=old;(void)apply_display_mode(window);snprintf(g_menu_status,sizeof(g_menu_status),"MODE UNAVAILABLE");}else{save_display_config();snprintf(g_menu_status,sizeof(g_menu_status),"%s",g_modes[g_mode_index].name);} break; }
-                      case 7: g_video_filter=(ThorVideoFilter)(((unsigned)g_video_filter+1u)%THOR_FILTER_COUNT); save_display_config(); snprintf(g_menu_status,sizeof(g_menu_status),"FILTER %s",thor_video_filter_name(g_video_filter)); break;
-                      case 8: { unsigned old=g_fps_index; g_fps_index=(g_fps_index+1u)%(unsigned)FPS_COUNT; if(g_fullscreen&&!apply_display_mode(window)){g_fps_index=old;(void)apply_display_mode(window);snprintf(g_menu_status,sizeof(g_menu_status),"FRAME MODE FAILED");}else{save_display_config();snprintf(g_menu_status,sizeof(g_menu_status),"FRAME LIMIT UPDATED");} break; }
-                      case 9: g_fullscreen=!g_fullscreen; if(!apply_display_mode(window)){g_fullscreen=!g_fullscreen;(void)apply_display_mode(window);snprintf(g_menu_status,sizeof(g_menu_status),"FULLSCREEN FAILED");}else{save_display_config();snprintf(g_menu_status,sizeof(g_menu_status),"FULLSCREEN UPDATED");} break;
-                      case 10: case 14: g_widescreen=!g_widescreen; save_display_config(); snprintf(g_menu_status,sizeof(g_menu_status),"ASPECT %s",g_widescreen?"16:9":"4:3"); break;
-                      case 11: keyboard_bind_loop(window,renderer); SDL_FlushEvents(SDL_EVENT_FIRST,SDL_EVENT_LAST); break;
-                      case 12: controller_bind_loop(window,renderer); SDL_FlushEvents(SDL_EVENT_FIRST,SDL_EVENT_LAST); break;
-                      case 13: controller_mapping_loop(window,renderer,&cfg); SDL_FlushEvents(SDL_EVENT_FIRST,SDL_EVENT_LAST); break;
-                      case 15: g_fullscreen=!g_fullscreen; if(!apply_display_mode(window)){g_fullscreen=!g_fullscreen;(void)apply_display_mode(window);}else save_display_config(); break;
-                      case 16: g_video_filter=(ThorVideoFilter)(((unsigned)g_video_filter+1u)%THOR_FILTER_COUNT);save_display_config();break;
-                      case 17: settings_loop(window,renderer,&cfg); SDL_FlushEvents(SDL_EVENT_FIRST,SDL_EVENT_LAST); break;
-                      case 18: snprintf(g_menu_status,sizeof(g_menu_status),"THOR PC PORT - SDL3"); break;
-                      default: break;
-                  }
-              }
-              """
-          indent = quit_anchor.group(1)
-          s = s[:quit_anchor.start()] + "".join(indent + line + "\\n" for line in mouse_code.splitlines()) + s[quit_anchor.start():]
-          # Preserve menu access after the legacy pause overlay returns.
-          s = s.replace('if (ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat && ev.key.scancode == SDL_SCANCODE_ESCAPE) {',
-                        'if (ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat && ev.key.scancode == SDL_SCANCODE_ESCAPE) {',1)
-          p.write_text(s)
-          p.write_text(s)
-          p = Path("tests/test_input_map.c")
-          s = p.read_text().replace('"/tmp/thor-input-config-test.cfg"', '"thor-input-config-test.cfg"').replace('"/tmp/thor-input-config-invalid.cfg"', '"thor-input-config-invalid.cfg"')
-          p.write_text(s)
-          p = Path("tools/build_blastem_pc.sh")
-          s = p.read_text().replace("NEW_CORE=1 NEW_Z80=1", "")
-          p.write_text(s)
+          poll_anchor = re.search(r'while\\s*\\(\\s*SDL_PollEvent\\s*\\(\\s*&ev\\s*\\)\\s*\\)\\s*\\{', s)
+          if not poll_anchor:
+              raise SystemExit("Stage36: SDL_PollEvent loop anchor not found")
+          indent = "        "
+          s = s[:poll_anchor.end()] + "\\n" + "".join(indent + line + "\\n" for line in mouse_code.splitlines()) + s[poll_anchor.end():]
           PY
       - name: Build pinned desktop BlastEm core
         timeout-minutes: 12

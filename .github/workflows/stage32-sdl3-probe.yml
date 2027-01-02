@@ -402,23 +402,36 @@ jobs:
           cd src
           python - <<'PY'
           from pathlib import Path
-          import re
           p = Path("tools/build_blastem_pc.sh")
           s = p.read_text()
-          anchor = "make libblastem.a"
-          if s.count(anchor) != 1:
-              raise SystemExit(f"Expected one libblastem make invocation, found {s.count(anchor)}")
-          inject = 'sed -i "/^ifdef NEW_CORE$/a TRANSOBJS+= gen_x86.o backend_x86.o" Makefile\n' \
-                   'echo "--- Effective NEW_CORE object list ---"\n' \
-                   'grep -n -A5 "^ifdef NEW_CORE$" Makefile\n' \
-                   'grep -n "^TRANSOBJS" Makefile\n'
-          s = s.replace(anchor, inject + anchor, 1)
+          hook = r'''
+          # thor_sh2_jit_make_hook: include x86 code generators required by SH2.
+          make() {
+              case " $* " in
+                  *libblastem.a*)
+                      if [ -f Makefile ]; then
+                          grep -q '^TRANSOBJS+= gen_x86.o backend_x86.o$' Makefile || \
+                              sed -i '/^ifdef NEW_CORE$/a TRANSOBJS+= gen_x86.o backend_x86.o' Makefile
+                          echo "--- SH2 JIT Makefile objects ---"
+                          grep -n -A5 '^ifdef NEW_CORE$' Makefile || true
+                          grep -n '^TRANSOBJS' Makefile || true
+                      fi
+                      ;;
+              esac
+              command make "$@"
+          }
+          '''
+          if "thor_sh2_jit_make_hook" not in s:
+              lines = s.splitlines(True)
+              if lines and lines[0].startswith("#!"):
+                  lines.insert(1, hook + "\n")
+                  s = "".join(lines)
+              else:
+                  s = hook + "\n" + s
           p.write_text(s)
-          print(f"Patched immediately before the actual core make command in {p}")
-          print("--- Build script context ---")
-          for i, line in enumerate(s.splitlines(), 1):
-              if "make libblastem.a" in line or "TRANSOBJS" in line:
-                  print(f"{i}: {line}")
+          print(f"Installed make-wrapper SH2 JIT patch in {p}")
+          print("--- Build script (first 180 lines) ---")
+          print("\n".join(s.splitlines()[:180]))
           PY
       - name: Build pinned desktop BlastEm core
         timeout-minutes: 12

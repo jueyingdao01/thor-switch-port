@@ -11,7 +11,7 @@ on:
 jobs:
   sdl3-probe:
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     defaults:
       run:
         shell: msys2 {0}
@@ -452,8 +452,8 @@ jobs:
           print(f"Installed direct COREOBJS SH2 JIT patch in {p}")
           PY
       - name: Build pinned desktop BlastEm core
-        timeout-minutes: 12
-        run: timeout 10m bash -c 'cd src && bash tools/build_blastem_pc.sh'
+        timeout-minutes: 20
+        run: timeout 18m bash -c 'cd src && bash tools/build_blastem_pc.sh'
       - name: Diagnose desktop core path
         run: |
           cd src

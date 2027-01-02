@@ -405,17 +405,25 @@ jobs:
           p = Path("tools/build_blastem_pc.sh")
           s = p.read_text()
           hook = r'''
-          # thor_sh2_jit_make_hook: include x86 code generators required by SH2.
+          # thor_sh2_jit_make_hook: ensure SH2 JIT backends enter COREOBJS archive.
           make() {
               case " $* " in
                   *libblastem.a*)
-                      if [ -f Makefile ]; then
-                          grep -q '^TRANSOBJS+= gen_x86.o backend_x86.o$' Makefile || \
-                              sed -i '/^ifdef NEW_CORE$/a TRANSOBJS+= gen_x86.o backend_x86.o' Makefile
-                          echo "--- SH2 JIT Makefile objects ---"
-                          grep -n -A5 '^ifdef NEW_CORE$' Makefile || true
-                          grep -n '^TRANSOBJS' Makefile || true
-                      fi
+                      python3 - <<'PYFIX'
+          from pathlib import Path
+          p = Path("Makefile")
+          lines = p.read_text().splitlines()
+          if not any(line.strip() == "COREOBJS+= gen_x86.o backend_x86.o" for line in lines):
+              matches = [i for i, line in enumerate(lines) if line.startswith("COREOBJS") and "=" in line]
+              if not matches:
+                  raise SystemExit("COREOBJS assignment not found in BlastEm Makefile")
+              lines.insert(matches[-1] + 1, "COREOBJS+= gen_x86.o backend_x86.o")
+              p.write_text("\n".join(lines) + "\n")
+          print("--- COREOBJS definitions after SH2 JIT patch ---")
+          for i, line in enumerate(lines, 1):
+              if "COREOBJS" in line or "gen_x86.o" in line or "backend_x86.o" in line:
+                  print(f"{i}: {line}")
+          PYFIX
                       ;;
               esac
               command make "$@"
@@ -429,9 +437,7 @@ jobs:
               else:
                   s = hook + "\n" + s
           p.write_text(s)
-          print(f"Installed make-wrapper SH2 JIT patch in {p}")
-          print("--- Build script (first 180 lines) ---")
-          print("\n".join(s.splitlines()[:180]))
+          print(f"Installed direct COREOBJS SH2 JIT patch in {p}")
           PY
       - name: Build pinned desktop BlastEm core
         timeout-minutes: 12

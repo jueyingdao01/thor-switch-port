@@ -562,11 +562,6 @@ jobs:
           path: src/dist/*
           if-no-files-found: error
           retention-days: 14
- Makefile"""
-          s = s.replace(anchor, patch, 1)
-          p.write_text(s)
-          print(f"Patched downloaded BlastEm Makefile hook in {p}")
-          PY
       - name: Build pinned desktop BlastEm core
         timeout-minutes: 12
         run: timeout 10m bash -c 'cd src && bash tools/build_blastem_pc.sh'

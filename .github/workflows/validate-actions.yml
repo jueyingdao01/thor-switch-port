@@ -13,6 +13,14 @@ jobs:
       - uses: actions/checkout@v4
       - name: Runner availability
         run: echo "GitHub Actions runner is available"
+      - name: Inspect Windows input-map test paths
+        run: |
+          python -c "import zipfile; zipfile.ZipFile('thor-pc-stage30-source.zip').extractall('src')"
+          echo "--- Test source ---"
+          find src -name 'test_input_map.c' -o -name 'input_map.c'
+          sed -n '1,140p' src/tests/test_input_map.c
+          echo "--- Config save implementation ---"
+          grep -n -A45 -B8 'thor_input_config_save' src/source/input_map.c
       - name: Validate SDL3 workflow syntax
         run: |
           curl -sSfL https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash | bash -s -- latest

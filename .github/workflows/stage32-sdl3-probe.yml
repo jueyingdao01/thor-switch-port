@@ -296,7 +296,7 @@ jobs:
                   SDL_SetRenderDrawColor(r,90,112,145,255); SDL_RenderRect(r,&drop);
                   for(int j=0;j<n;++j) {
                       SDL_FRect row={drop.x+2,drop.y+2+j*22,206,22};
-                      int mx=0,my=0; float fx=0,fy=0;
+                      float fx=0,fy=0;
                       SDL_GetMouseState(&fx,&fy);
                       int ww=0,wh=0; SDL_GetWindowSize(window,&ww,&wh);
                       if(ww>0&&wh>0){fx*=((float)w/ww);fy*=((float)h/wh);}

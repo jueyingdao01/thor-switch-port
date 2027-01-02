@@ -397,29 +397,18 @@ jobs:
           s = s.rstrip() + '\n}\n'
           p.write_text(s)
           PY
-      - name: Include x86 JIT backend required by SH2
+      - name: Patch SH2 JIT backend in BlastEm build script
         run: |
           cd src
           python - <<'PY'
           from pathlib import Path
-          import re
-          candidates = []
-          for p in Path(".").rglob("Makefile"):
-              try:
-                  s = p.read_text()
-              except (UnicodeDecodeError, OSError):
-                  continue
-              if "ifdef NEW_CORE" in s and "NEW_Z80" in s and "TRANSOBJS" in s:
-                  candidates.append((p, s))
-          if len(candidates) != 1:
-              raise SystemExit(f"Expected one BlastEm Makefile with NEW_CORE/NEW_Z80, found {len(candidates)}: {[str(x[0]) for x in candidates]}")
-          p, s = candidates[0]
-          if "TRANSOBJS+= gen_x86.o backend_x86.o" not in s:
-              s, n = re.subn(r"(?m)^(ifdef NEW_CORE\\s*)$", r"\\1\\n# SH2 still uses the x86 memory code generators with the new 68K core.\\nTRANSOBJS+= gen_x86.o backend_x86.o", s, count=1)
-              if n != 1:
-                  raise SystemExit(f"Could not patch NEW_CORE block in {p}")
-              p.write_text(s)
-          print(f"Patched {p}: gen_x86.o and backend_x86.o included for SH2")
+          scripts = list(Path(".").rglob("build_blastem_pc.sh"))
+          if len(scripts) != 1:
+              raise SystemExit(f"Expected one build_blastem_pc.sh, found {len(scripts)}: {[str(p) for p in scripts]}")
+          p = scripts[0]
+          s = p.read_text()
+          print(f"Located BlastEm build script: {p}")
+          print(s)
           PY
       - name: Build pinned desktop BlastEm core
         timeout-minutes: 12

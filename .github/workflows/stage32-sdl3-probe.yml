@@ -33,6 +33,18 @@ jobs:
       - name: Extract source
         run: |
           python -c "import zipfile; zipfile.ZipFile('thor-pc-stage30-source.zip').extractall('src')"
+      - name: Make input-map test paths portable on Windows
+        run: |
+          cd src
+          python - <<'PY'
+          from pathlib import Path
+          p = Path("tests/test_input_map.c")
+          s = p.read_text()
+          s = s.replace("/tmp/thor-input-config-test.cfg", "thor-input-config-test.cfg")
+          s = s.replace("/tmp/thor-input-config-invalid.cfg", "thor-input-config-invalid.cfg")
+          p.write_text(s)
+          print("Patched input-map tests to use portable relative temporary paths")
+          PY
       - name: Switch CMake dependency to SDL3
         run: |
           cd src

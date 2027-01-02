@@ -385,11 +385,11 @@ jobs:
             }
             if (ev.type == SDL_EVENT_QUIT) running = false;
             if (ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat && ev.key.scancode == SDL_SCANCODE_ESCAPE) {"""
-          poll_anchor = re.search(r'while\\s*\\(\\s*SDL_PollEvent\\s*\\(\\s*&ev\\s*\\)\\s*\\)\\s*\\{', s)
+          poll_anchor = re.search(r'while\s*\(\s*SDL_PollEvent\s*\(\s*&ev\s*\)\s*\)\s*\{', s)
           if not poll_anchor:
               raise SystemExit("Stage36: SDL_PollEvent loop anchor not found")
           indent = "        "
-          s = s[:poll_anchor.end()] + "\\n" + "".join(indent + line + "\\n" for line in mouse_code.splitlines()) + s[poll_anchor.end():]
+          s = s[:poll_anchor.end()] + "\n" + "".join(indent + line + "\n" for line in mouse_code.splitlines()) + s[poll_anchor.end():]
           PY
       - name: Build pinned desktop BlastEm core
         timeout-minutes: 12

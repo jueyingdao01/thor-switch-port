@@ -393,6 +393,8 @@ jobs:
           s = re.sub(r'(?m)^#include\s*[<"]SDL\.h[>"]', '#include <SDL3/SDL.h>', s)
           if re.search(r'(?m)^#include\s*[<"]SDL\.h[>"]', s):
               raise SystemExit("Stage36: legacy SDL2 header include remains")
+          # The menu event handler adds one nested scope in main; close the outer main scope explicitly.
+          s = s.rstrip() + '\n}\n'
           p.write_text(s)
           PY
       - name: Build pinned desktop BlastEm core

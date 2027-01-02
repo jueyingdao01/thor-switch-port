@@ -1,0 +1,13 @@
+name: Validate GitHub Actions
+on:
+  push:
+    branches: [main]
+    paths:
+      - "stage32-sdl3-trigger.txt"
+      - ".github/workflows/validate-actions.yml"
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Runner availability
+        run: echo "GitHub Actions runner is available"

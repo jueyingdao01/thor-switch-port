@@ -31,3 +31,5 @@ Save directory guard iteration
 Per-user save directory iteration
 
 2027-01-02: rerun with corrected NEW_CORE SH2 JIT objects patch.
+
+Scheduler validation 2027-01-02

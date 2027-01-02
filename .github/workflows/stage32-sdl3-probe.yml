@@ -402,17 +402,21 @@ jobs:
           cd src
           python - <<'PY'
           from pathlib import Path
-          scripts = list(Path(".").rglob("build_blastem_pc.sh"))
-          if len(scripts) != 1:
-              raise SystemExit(f"Expected one build_blastem_pc.sh, found {len(scripts)}")
-          p = scripts[0]
+          p = Path("tools/build_blastem_pc.sh")
           s = p.read_text()
           anchor = 'cd "$BLASTEM"'
+          lines = [
+              anchor,
+              'if ! grep -q "^TRANSOBJS+= gen_x86.o backend_x86.o$" Makefile; then',
+              '  sed -i "/^ifdef NEW_CORE$/a TRANSOBJS+= gen_x86.o backend_x86.o" Makefile',
+              'fi',
+              'grep -n -A3 "^ifdef NEW_CORE$" Makefile'
+          ]
+          patch = chr(10).join(lines)
           if s.count(anchor) != 1:
               raise SystemExit(f"Expected one BlastEm checkout anchor, found {s.count(anchor)}")
-          patch = 'cd "$BLASTEM"\nif ! grep -q "^TRANSOBJS+= gen_x86.o backend_x86.o$" Makefile; then\n  sed -i "/^ifdef NEW_CORE$/a TRANSOBJS+= gen_x86.o backend_x86.o" Makefile\nfi\ngrep -n -A3 "^ifdef NEW_CORE$" Makefile'
           p.write_text(s.replace(anchor, patch, 1))
-          print(f"Patched BlastEm build hook in {p}")
+          print("Injected NEW_CORE SH2 JIT object fix into BlastEm build script")
           PY
       - name: Build pinned desktop BlastEm core
         timeout-minutes: 12

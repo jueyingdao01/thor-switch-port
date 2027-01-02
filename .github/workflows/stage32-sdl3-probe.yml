@@ -402,15 +402,24 @@ jobs:
           cd src
           python - <<'PY'
           from pathlib import Path
-          p = Path("Makefile")
-          s = p.read_text()
-          old = "ifdef NEW_CORE\\nNEW_Z80:=1"
-          new = "ifdef NEW_CORE\\n# SH2 still uses the x86 memory code generators with the new 68K core.\\nTRANSOBJS+= gen_x86.o backend_x86.o\\nNEW_Z80:=1"
-          if old not in s:
-              raise SystemExit("Could not locate NEW_CORE Makefile block for SH2 JIT objects")
-          s = s.replace(old, new, 1)
-          p.write_text(s)
-          print("Added gen_x86.o and backend_x86.o to NEW_CORE static library objects")
+          import re
+          candidates = []
+          for p in Path(".").rglob("Makefile"):
+              try:
+                  s = p.read_text()
+              except (UnicodeDecodeError, OSError):
+                  continue
+              if "ifdef NEW_CORE" in s and "NEW_Z80" in s and "TRANSOBJS" in s:
+                  candidates.append((p, s))
+          if len(candidates) != 1:
+              raise SystemExit(f"Expected one BlastEm Makefile with NEW_CORE/NEW_Z80, found {len(candidates)}: {[str(x[0]) for x in candidates]}")
+          p, s = candidates[0]
+          if "TRANSOBJS+= gen_x86.o backend_x86.o" not in s:
+              s, n = re.subn(r"(?m)^(ifdef NEW_CORE\\s*)$", r"\\1\\n# SH2 still uses the x86 memory code generators with the new 68K core.\\nTRANSOBJS+= gen_x86.o backend_x86.o", s, count=1)
+              if n != 1:
+                  raise SystemExit(f"Could not patch NEW_CORE block in {p}")
+              p.write_text(s)
+          print(f"Patched {p}: gen_x86.o and backend_x86.o included for SH2")
           PY
       - name: Build pinned desktop BlastEm core
         timeout-minutes: 12

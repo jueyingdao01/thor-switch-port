@@ -390,6 +390,10 @@ jobs:
               raise SystemExit("Stage36: SDL quit event insertion point not found")
           mouse_block = event_code.split("            if (ev.type == SDL_EVENT_QUIT)")[0]
           s = s[:quit_match.start()] + mouse_block + s[quit_match.start():]
+          s = re.sub(r'(?m)^#include\\s*[<"]SDL\\.h[>"]', '#include <SDL3/SDL.h>', s)
+          if re.search(r'(?m)^#include\\s*[<"]SDL\\.h[>"]', s):
+              raise SystemExit("Stage36: legacy SDL2 header include remains")
+          p.write_text(s)
           PY
       - name: Build pinned desktop BlastEm core
         timeout-minutes: 12

@@ -397,6 +397,21 @@ jobs:
           s = s.rstrip() + '\n}\n'
           p.write_text(s)
           PY
+      - name: Include x86 JIT backend required by SH2
+        run: |
+          cd src
+          python - <<'PY'
+          from pathlib import Path
+          p = Path("Makefile")
+          s = p.read_text()
+          old = "ifdef NEW_CORE\\nNEW_Z80:=1"
+          new = "ifdef NEW_CORE\\n# SH2 still uses the x86 memory code generators with the new 68K core.\\nTRANSOBJS+= gen_x86.o backend_x86.o\\nNEW_Z80:=1"
+          if old not in s:
+              raise SystemExit("Could not locate NEW_CORE Makefile block for SH2 JIT objects")
+          s = s.replace(old, new, 1)
+          p.write_text(s)
+          print("Added gen_x86.o and backend_x86.o to NEW_CORE static library objects")
+          PY
       - name: Build pinned desktop BlastEm core
         timeout-minutes: 12
         run: timeout 10m bash -c 'cd src && bash tools/build_blastem_pc.sh'
